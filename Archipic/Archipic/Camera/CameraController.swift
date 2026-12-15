@@ -145,6 +145,11 @@ final class CameraController: NSObject {
     /// Selected colour look (film-simulation style), applied live + on capture.
     var colorLook: CameraLook = .original
 
+    /// Goes up by one each time focus and exposure hand back to automatic (the
+    /// scene changed after a tap, or the camera reopened), so the view can clear
+    /// the yellow focus square.
+    var focusResets = 0
+
     /// Hidden preview layer used only to convert taps to device points for focus.
     @ObservationIgnored weak var previewLayer: AVCaptureVideoPreviewLayer?
     @ObservationIgnored weak var metalView: CameraMetalView?
@@ -197,6 +202,13 @@ final class CameraController: NSObject {
     /// Clockwise quarter-turns that stand the finished still upright for the way
     /// the phone was held at the shutter (0 = portrait). See `uprighted`.
     @ObservationIgnored private var pendingQuarterTurns = 0
+    /// Listens for "the scene in front of the camera changed a lot" after a
+    /// tap-to-focus, to hand focus and exposure back to automatic.
+    @ObservationIgnored private var subjectAreaObserver: NSObjectProtocol?
+
+    deinit {
+        if let subjectAreaObserver { NotificationCenter.default.removeObserver(subjectAreaObserver) }
+    }
 
     private func onMain(_ work: @escaping () -> Void) {
         if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
@@ -266,6 +278,17 @@ final class CameraController: NSObject {
     private func configureIfNeeded() {
         guard !configured else { start(); return }
         configured = true
+        // After a tap-to-focus the camera watches the scene; when it changes a lot
+        // (you turn to the next building) iOS posts this, and we return to auto.
+        subjectAreaObserver = NotificationCenter.default.addObserver(
+            forName: AVCaptureDevice.subjectAreaDidChangeNotification, object: nil, queue: nil
+        ) { [weak self] note in
+            guard let changed = note.object as? AVCaptureDevice else { return }
+            self?.sessionQueue.async { [weak self] in
+                guard let self, changed === self.videoDevice else { return }
+                self.returnToAutoFocusAndExposure(changed)
+            }
+        }
         sessionQueue.async { [weak self] in
             guard let self else { return }
             self.session.beginConfiguration()
@@ -292,6 +315,14 @@ final class CameraController: NSObject {
             // Live frames for the Metal viewfinder.
             self.videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
             self.videoOutput.alwaysDiscardsLateVideoFrames = true
+            // Ask for preview-sized frames (about the size of the screen) rather
+            // than full sensor resolution. Apple's documentation: with this on,
+            // "auto focus, exposure, and white balance changes are quicker" — and
+            // each frame is cheaper to colour-grade for the viewfinder. Photos and
+            // movies come from their own outputs at full quality; only the live
+            // view uses these frames.
+            self.videoOutput.automaticallyConfiguresOutputBufferDimensions = false
+            self.videoOutput.deliversPreviewSizedOutputBuffers = true
             self.videoOutput.setSampleBufferDelegate(self, queue: self.videoQueue)
             if self.session.canAddOutput(self.videoOutput) { self.session.addOutput(self.videoOutput) }
 
@@ -307,6 +338,9 @@ final class CameraController: NSObject {
             self.session.commitConfiguration()
             self.applyConnectionGeometry(front: false)
             self.liveFront = false
+            // The camera hardware is shared across the whole app, so it can still
+            // hold a tap-to-focus from the last time the camera was open.
+            self.returnToAutoFocusAndExposure(device)
             self.session.startRunning()
             self.applyZoomModel(for: device)   // lens stops + open at 1×
             self.onMain {
@@ -320,6 +354,9 @@ final class CameraController: NSObject {
         guard configured else { return }
         sessionQueue.async { [weak self] in
             guard let self, !self.session.isRunning else { return }
+            // Coming back to the camera (e.g. after the tag sheet): don't keep
+            // focus and exposure pinned to a subject from before.
+            if let device = self.videoDevice { self.returnToAutoFocusAndExposure(device) }
             self.session.startRunning()
             self.onMain { self.isRunning = true }
         }
@@ -378,7 +415,12 @@ final class CameraController: NSObject {
             self.awaitingSettledFrame = true
             self.settleDeadline = CFAbsoluteTimeGetCurrent() + 1.5
             self.onMain { self.position = newPos }
-            if let device = self.videoDevice { self.applyZoomModel(for: device) }
+            if let device = self.videoDevice {
+                // Flipping back to a camera keeps whatever it was last told; start
+                // it fresh on automatic, like a newly opened camera.
+                self.returnToAutoFocusAndExposure(device)
+                self.applyZoomModel(for: device)
+            }
         }
     }
 
@@ -448,22 +490,38 @@ final class CameraController: NSObject {
 
     // MARK: Tap to focus + exposure
 
+    /// Tap-to-focus, the way the native Camera does it: focus and meter at the
+    /// tapped point, then keep an eye on the scene, and once it changes a lot
+    /// (you turn to the next building) hand focus and exposure back to
+    /// automatic. Before, a tap pinned both for good, so the next subject stayed
+    /// soft or badly exposed until you tapped again.
+    ///
     /// `layerPoint` is a point in the preview layer's coordinate space.
-    /// Call on the main thread (uses the preview layer).
+    /// Call on the main thread (uses the preview layer). Also resets any
+    /// exposure adjustment, so a new tap always starts from a neutral sun.
     func focusAndExpose(atLayerPoint layerPoint: CGPoint) {
         guard let devicePoint = previewLayer?.captureDevicePointConverted(fromLayerPoint: layerPoint) else { return }
         sessionQueue.async { [weak self] in
             guard let self, let device = self.videoDevice else { return }
             do {
                 try device.lockForConfiguration()
+                // A new point only takes effect when the mode is set after it, so
+                // the mode is always (re)assigned below.
                 if device.isFocusPointOfInterestSupported {
                     device.focusPointOfInterest = devicePoint
+                    // One-shot: focuses on the tapped subject, then holds there,
+                    // so a small recompose doesn't pull focus off it.
                     device.focusMode = device.isFocusModeSupported(.autoFocus) ? .autoFocus : .continuousAutoFocus
                 }
                 if device.isExposurePointOfInterestSupported {
                     device.exposurePointOfInterest = devicePoint
-                    device.exposureMode = device.isExposureModeSupported(.autoExpose) ? .autoExpose : .continuousAutoExposure
+                    // Continuous at the point: keeps following the light there,
+                    // and the drag-the-sun adjustment shows up live.
+                    device.exposureMode = device.isExposureModeSupported(.continuousAutoExposure)
+                        ? .continuousAutoExposure : .autoExpose
                 }
+                device.setExposureTargetBias(0, completionHandler: nil)
+                device.isSubjectAreaChangeMonitoringEnabled = true
                 device.unlockForConfiguration()
             } catch { }
         }
@@ -471,6 +529,10 @@ final class CameraController: NSObject {
 
     /// Manual exposure compensation in EV (e.g. dragging the sun up/down after a
     /// tap-to-focus), clamped to the device's supported range.
+    ///
+    /// Adjusting exposure by hand also stops the "scene changed → back to auto"
+    /// watch: you've chosen this look on purpose, so it stays until your next
+    /// tap instead of vanishing when you recompose.
     func setExposureBias(_ ev: Float) {
         sessionQueue.async { [weak self] in
             guard let self, let device = self.videoDevice else { return }
@@ -478,9 +540,28 @@ final class CameraController: NSObject {
                 try device.lockForConfiguration()
                 let v = max(device.minExposureTargetBias, min(device.maxExposureTargetBias, ev))
                 device.setExposureTargetBias(v, completionHandler: nil)
+                device.isSubjectAreaChangeMonitoringEnabled = false
                 device.unlockForConfiguration()
             } catch { }
         }
+    }
+
+    /// Fully automatic focus and exposure, metered from the middle of the frame,
+    /// with no exposure adjustment: the state a freshly opened camera is in.
+    /// Call on the session queue.
+    private func returnToAutoFocusAndExposure(_ device: AVCaptureDevice) {
+        do {
+            try device.lockForConfiguration()
+            let middle = CGPoint(x: 0.5, y: 0.5)
+            if device.isFocusPointOfInterestSupported { device.focusPointOfInterest = middle }
+            if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
+            if device.isExposurePointOfInterestSupported { device.exposurePointOfInterest = middle }
+            if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
+            device.setExposureTargetBias(0, completionHandler: nil)
+            device.isSubjectAreaChangeMonitoringEnabled = false
+            device.unlockForConfiguration()
+        } catch { return }
+        onMain { self.focusResets += 1 }
     }
 
     // MARK: Zoom

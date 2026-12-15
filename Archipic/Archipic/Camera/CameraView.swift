@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import AVFoundation
+import AVKit
 
 struct CameraView: View {
     /// Pre-selected project from a Shortcuts / Siri / Action-Button capture.
@@ -63,6 +64,9 @@ struct CameraView: View {
             .onChange(of: geo.size) { _, _ in updateScreenSize(geo) }
         }
         .statusBarHidden(true)
+        // The iPhone's own buttons (Camera Control on iPhone 16 and later, and the
+        // volume buttons) take the picture here instead of opening Apple's Camera.
+        .modifier(HardwareShutter(isEnabled: camera.isRunning, action: onHardwareShutter))
         .onAppear {
             camera.requestAccessAndConfigure()
             motion.start()
@@ -182,8 +186,8 @@ struct CameraView: View {
                 // No crop window: full-screen grid + centred level, controls
                 // float over the feed (zoom lives in the bottom inset below).
                 if camera.gridOn { GridOverlay().ignoresSafeArea() }
-                if camera.levelOn && !motion.isFlat {
-                    LevelOverlay(angle: motion.angle, isLevel: motion.isLevel)
+                if camera.levelOn {
+                    LevelOverlay(motion: motion)
                 }
             } else {
                 // Dim everything outside the crop window, punching a clear hole.
@@ -202,8 +206,8 @@ struct CameraView: View {
                         .frame(width: frameW, height: frameH)
                         .position(x: frameCx, y: frameCy)
                 }
-                if camera.levelOn && !motion.isFlat {
-                    LevelOverlay(angle: motion.angle, isLevel: motion.isLevel)
+                if camera.levelOn {
+                    LevelOverlay(motion: motion)
                         .position(x: frameCx, y: frameCy)
                 }
             }
@@ -644,6 +648,18 @@ struct CameraView: View {
         }
     }
 
+    /// A press of a hardware button does what the on-screen button does in the
+    /// current mode: take a photo, or start/stop a recording. Ignored during a
+    /// self-timer countdown, exactly like the on-screen shutter.
+    private func onHardwareShutter() {
+        guard countdown == nil, !mediaSwitching else { return }
+        if camera.mediaMode == .video {
+            onRecordTap()
+        } else {
+            onShutter()
+        }
+    }
+
     private func runCountdown(from seconds: Int) async {
         for s in stride(from: seconds, through: 1, by: -1) {
             countdown = s
@@ -1029,18 +1045,26 @@ private struct GridOverlay: View {
 
 /// Artificial-horizon line through center that rotates with the phone, green
 /// when level. Matches the web behaviour.
+///
+/// It takes the whole `MotionLevel` and reads the angle *inside its own body*.
+/// That matters for speed: the angle changes 60 times a second, and SwiftUI
+/// redraws whichever view reads it. Read here, only this little line redraws;
+/// read in `CameraView` (as before), the entire camera screen was rebuilt 60
+/// times a second, which kept the main thread busy and made taps, the focus
+/// square and the live preview lag.
 private struct LevelOverlay: View {
-    let angle: Double
-    let isLevel: Bool
+    let motion: MotionLevel
     var body: some View {
-        Rectangle()
-            .fill(isLevel ? Palette.mint : Color.white.opacity(0.9))
-            .frame(width: 120, height: 2)
-            .rotationEffect(.degrees(-angle))
-            .shadow(color: .black.opacity(0.4), radius: 1)
-            // ~2 frames at 60 Hz: bridges samples smoothly without trailing lag.
-            .animation(.linear(duration: 1.0 / 30.0), value: angle)
-            .allowsHitTesting(false)
+        if !motion.isFlat {
+            Rectangle()
+                .fill(motion.isLevel ? Palette.mint : Color.white.opacity(0.9))
+                .frame(width: 120, height: 2)
+                .rotationEffect(.degrees(-motion.angle))
+                .shadow(color: .black.opacity(0.4), radius: 1)
+                // ~2 frames at 60 Hz: bridges samples smoothly without trailing lag.
+                .animation(.linear(duration: 1.0 / 30.0), value: motion.angle)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -1085,6 +1109,15 @@ private struct FocusExposureView: View {
         // A pinch that ends OR is cancelled clears the anchor, so the next pinch
         // never scales from a stale value.
         .onChange(of: pinching) { _, now in if !now { pinchAnchor = nil } }
+        // Focus and exposure went back to automatic (the scene changed after a
+        // tap): the focus square no longer means anything, so fade it out —
+        // unless a finger is still down on it.
+        .onChange(of: camera.focusResets) { _, _ in
+            guard !gestureStarted else { return }
+            hideItem?.cancel()
+            bias = 0
+            withAnimation(.easeOut(duration: 0.3)) { visible = false }
+        }
     }
 
     private var focusDrag: some Gesture {
@@ -1111,8 +1144,7 @@ private struct FocusExposureView: View {
                     focusTask = Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 110_000_000)
                         guard !Task.isCancelled, !pinching else { return }
-                        camera.focusAndExpose(atLayerPoint: lp)
-                        camera.setExposureBias(0)
+                        camera.focusAndExpose(atLayerPoint: lp)   // also zeroes the sun
                         reveal()
                     }
                     return   // don't adjust exposure / reveal on the initial touch
@@ -1156,6 +1188,30 @@ private struct FocusExposureView: View {
         }
         hideItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: item)
+    }
+}
+
+/// Hands the iPhone's hardware camera buttons to Archipic while its camera is
+/// running. On iPhone 16 and later the Camera Control button otherwise means
+/// "open Apple's Camera app", which pulled you out of Archipic mid-walk; with
+/// this, a press (or a volume-button press, as in the native Camera) fires
+/// `action` instead. iOS only sends these presses to an app that is actively
+/// using the camera, and while `isEnabled` is false (camera stopped, e.g.
+/// behind the tag sheet) the buttons go back to their normal behaviour.
+/// iOS 18 and later (Camera Control itself arrived with iOS 18).
+private struct HardwareShutter: ViewModifier {
+    var isEnabled: Bool
+    var action: () -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onCameraCaptureEvent(isEnabled: isEnabled) { event in
+                // Fire on release, like the native Camera's shutter.
+                if event.phase == .ended { action() }
+            }
+        } else {
+            content
+        }
     }
 }
 
