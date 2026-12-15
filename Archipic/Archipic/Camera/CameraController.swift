@@ -153,6 +153,10 @@ final class CameraController: NSObject {
 
     // Plain snapshots read on the video queue (avoid touching observable state off-main).
     @ObservationIgnored private var liveKeystone: Double = 0
+    /// Which edge of the viewfinder faces the sky (clockwise quarter-turns, as in
+    /// `quarterTurns(forIconAngle:front:)`), so the keystone straightens the
+    /// world's verticals in landscape too.
+    @ObservationIgnored private var liveKeystoneTurns = 0
     @ObservationIgnored private var liveLook: CameraLook = .original
     /// Grade the live preview? Off in video mode so what you see (ungraded)
     /// matches the straight movie that gets recorded.
@@ -530,6 +534,14 @@ final class CameraController: NSObject {
         liveKeystone = keystoneOn ? keystoneStrength : 0
     }
 
+    /// Tell the live keystone how the phone is held (`MotionLevel.iconAngle`).
+    /// The viewfinder is what's on the screen, and the screen turns with the
+    /// phone whichever camera is in use, so the front camera's mirroring doesn't
+    /// change which edge faces the sky — hence `front: false`.
+    func setDeviceOrientation(iconAngle: Double) {
+        liveKeystoneTurns = CameraController.quarterTurns(forIconAngle: iconAngle, front: false)
+    }
+
     func setColorLook(_ look: CameraLook) { colorLook = look; liveLook = look }
 
     // MARK: Photo / video mode
@@ -645,7 +657,10 @@ final class CameraController: NSObject {
     }()
 
     /// Apply the same keystone + colour look as the live preview to a still.
-    private func processedStill(_ image: UIImage, keystone: Double, look: CameraLook) -> UIImage {
+    /// `keystoneTurns` = which edge of the portrait frame faced the sky at the
+    /// shutter (see `CameraProcessing.keystoned`).
+    private func processedStill(_ image: UIImage, keystone: Double, look: CameraLook,
+                                keystoneTurns: Int) -> UIImage {
         let upright = CameraController.normalized(image)
         guard let cg = upright.cgImage else { return image }
         var ci = CIImage(cgImage: cg)
@@ -661,7 +676,8 @@ final class CameraController: NSObject {
         }
         // Grain rides with the film look automatically (each look carries its own
         // amount; Original has none) — no separate toggle. Preview stays grain-free.
-        let processed = CameraProcessing.apply(to: ci, keystone: keystone, look: look, grain: true)
+        let processed = CameraProcessing.apply(to: ci, keystone: keystone, look: look, grain: true,
+                                               keystoneTurns: keystoneTurns)
         guard let out = stillContext.createCGImage(processed, from: processed.extent) else { return upright }
         return UIImage(cgImage: out, scale: 1, orientation: .up)
     }
@@ -803,7 +819,11 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         let ks = pendingKeystone ?? 0
         let processed = (pendingLook == .original && ks == 0)
             ? image
-            : processedStill(image, keystone: ks, look: pendingLook)
+            : processedStill(image, keystone: ks, look: pendingLook,
+                             // Same turns that stand the shot upright below: they
+                             // name the edge that faced the sky, already allowing
+                             // for the selfie's un-mirroring above.
+                             keystoneTurns: pendingQuarterTurns)
         let cropped = CameraController.crop(processed, toRatio: ratio)
         // Last of all, stand the shot upright for how the phone was held. It has to
         // come after the look, the keystone and the crop: those all work in the
@@ -878,7 +898,8 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         // In video mode grading is skipped so the preview matches the straight movie.
         let look = liveGrade ? liveLook : .original
         let ks = liveGrade ? liveKeystone : 0
-        let processed = CameraProcessing.apply(to: raw, keystone: ks, look: look, grain: false)
+        let processed = CameraProcessing.apply(to: raw, keystone: ks, look: look, grain: false,
+                                               keystoneTurns: liveKeystoneTurns)
         DispatchQueue.main.async { [weak self] in
             self?.metalView?.update(processed)
             self?.latestFrame = raw
