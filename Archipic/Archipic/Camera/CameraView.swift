@@ -77,6 +77,11 @@ struct CameraView: View {
             LocationProvider.shared.stop()
             releaseOrientation()
         }
+        // Keep the live keystone (skew) straightening the world's verticals as the
+        // phone turns: held sideways, the sky is at the frame's side, not its top.
+        .onChange(of: motion.iconAngle, initial: true) { _, angle in
+            camera.setDeviceOrientation(iconAngle: angle)
+        }
         .fullScreenCover(item: $tagTarget, onDismiss: { camera.start() }) { photo in
             TagSheetView(photo: photo) { tagTarget = nil }
         }

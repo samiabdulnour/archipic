@@ -57,9 +57,13 @@ enum CameraLook: String, CaseIterable, Identifiable {
 }
 
 enum CameraProcessing {
-    static func apply(to input: CIImage, keystone: Double, look: CameraLook, grain: Bool = true) -> CIImage {
+    /// `keystoneTurns` says which edge of the frame faces the sky (see
+    /// `keystoned`). Leave it at 0 for an image that is already upright, as in
+    /// the photo editor.
+    static func apply(to input: CIImage, keystone: Double, look: CameraLook, grain: Bool = true,
+                      keystoneTurns: Int = 0) -> CIImage {
         var img = input
-        if abs(keystone) > 0.01 { img = keystoned(img, strength: keystone) }
+        if abs(keystone) > 0.01 { img = keystoned(img, strength: keystone, quarterTurns: keystoneTurns) }
         img = colored(img, look: look, applyGrain: grain)
         return img
     }
@@ -481,7 +485,39 @@ enum CameraProcessing {
 
     // MARK: Keystone
 
-    static func keystoned(_ ci: CIImage, strength: Double) -> CIImage {
+    /// Straighten the building's verticals. The correction always runs along the
+    /// world's vertical, whichever way the phone is held: in landscape the
+    /// viewfinder frame is still portrait, so the sky sits at its left or right
+    /// edge, and correcting the frame's own top would bend the horizontals instead
+    /// (no two-point perspective).
+    ///
+    /// `quarterTurns` is how many clockwise quarter-turns stand the frame upright,
+    /// i.e. which edge faces the sky: 0 = top, 1 = left, 2 = bottom, 3 = right.
+    /// The frame is turned so the sky is at the top, corrected exactly as an
+    /// upright shot, and turned back.
+    static func keystoned(_ ci: CIImage, strength: Double, quarterTurns: Int = 0) -> CIImage {
+        let turns = ((quarterTurns % 4) + 4) % 4
+        guard turns != 0 else { return keystonedUpright(ci, strength: strength) }
+        let turned = ci.transformed(by: clockwiseQuarterTurns(turns))
+        let corrected = keystonedUpright(turned, strength: strength)
+        return corrected.transformed(by: clockwiseQuarterTurns(4 - turns))
+    }
+
+    /// An exact clockwise turn by `n` quarters about the origin (Core Image's
+    /// y axis points up, so clockwise sends the top edge to the right). Written
+    /// out as 0s and 1s rather than `rotationAngle:` so there is no rounding
+    /// error: a tiny skew would make Core Image resample the pixels.
+    private static func clockwiseQuarterTurns(_ n: Int) -> CGAffineTransform {
+        switch ((n % 4) + 4) % 4 {
+        case 1: return CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 0)
+        case 2: return CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 0, ty: 0)
+        case 3: return CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 0)
+        default: return .identity
+        }
+    }
+
+    /// The keystone for a frame whose top edge faces the sky.
+    private static func keystonedUpright(_ ci: CIImage, strength: Double) -> CIImage {
         let e = ci.extent
         guard e.width > 0, e.height > 0 else { return ci }
         let k = min(0.6, abs(strength) * 0.6) * e.width
