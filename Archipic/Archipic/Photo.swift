@@ -57,6 +57,18 @@ final class Photo: Identifiable {
     /// via this local identifier; `imageData` stays empty for references.
     var assetLocalID: String?
 
+    /// The same Photos-library item as `assetLocalID`, named by Apple's *cloud*
+    /// identifier (`PHCloudIdentifier.stringValue`). A local identifier only
+    /// works on the device that made it; the cloud identifier names the same
+    /// photo on every device signed in to the owner's Apple Account, so the
+    /// iPad and Mac can find a shot taken on the iPhone.
+    ///
+    /// Filled in quietly by `ReferenceResolver` on the device where
+    /// `assetLocalID` works. nil until then (and for records that own their
+    /// pixels). Optional with no default value, so adding it needs no
+    /// migration and older app versions simply ignore it.
+    var assetCloudID: String?
+
     /// Set when the photo was brought in via Import rather than the camera.
     var importedAt: Date?
 

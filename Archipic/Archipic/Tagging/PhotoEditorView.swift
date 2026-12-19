@@ -356,8 +356,8 @@ struct PhotoEditorView: View {
 
     private func loadSource() async {
         let base: UIImage?
-        if let id = photo.assetLocalID, !id.isEmpty {
-            base = await PhotosLibrary.image(localID: id, maxPixel: 1600)
+        if photo.isReference {
+            base = await PhotosLibrary.image(for: photo, maxPixel: 1600)
         } else {
             base = UIImage(data: photo.imageData)
         }

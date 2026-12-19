@@ -63,7 +63,7 @@ struct ArchiveVideoView: View {
             return
         }
         // Reference: pull the AVAsset from Photos (downloads from iCloud if needed).
-        if let id = photo.assetLocalID, !id.isEmpty, let asset = await PhotosLibrary.avAsset(localID: id) {
+        if photo.isReference, let asset = await PhotosLibrary.avAsset(for: photo) {
             player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
             return
         }

@@ -42,6 +42,7 @@ struct ContentView: View {
             Settings.applyAppearance(appearance)
             ReviewPrompt.noteFirstUseIfNeeded()
             ShareInbox.drain(into: modelContext)   // import anything shared while we were away
+            ReferenceResolver.shared.start(with: modelContext)   // link Photos pictures on this device
             if let request = QuickCapture.consumeCameraRequest() {
                 pendingProject = request.project; showCamera = true
             }
@@ -52,6 +53,7 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             ShareInbox.drain(into: modelContext)
+            ReferenceResolver.shared.refresh()
             if let request = QuickCapture.consumeCameraRequest() {
                 pendingProject = request.project; showCamera = true
             }

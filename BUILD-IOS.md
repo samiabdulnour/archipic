@@ -27,6 +27,21 @@ Bundle ID: `com.samiabdulnour.archive` · Team: `N6QDF49V2G`
    doesn't know about. (New keys inside the `humanTagsData` JSON blob need
    **no** deploy — that field already exists in Production.)
 
+   > **The next release after 1.5 needs this deploy.** `Photo` gained
+   > `assetCloudID`, which CloudKit stores as **`CD_assetCloudID`** on the
+   > `CD_Photo` record type. Deploy it to Production **before** you submit.
+   > If it's missing, devices running the new version can't upload their
+   > changes: sync stalls on every updated device until the deploy is done.
+   > Nothing is lost, but nothing new syncs either.
+   >
+   > The field only appears in the Development schema once a Debug build has
+   > written one. Run the app from Xcode on a device that has Photos access
+   > and at least one camera shot, wait a minute for it to sync, then check
+   > CloudKit Console → Schema → Record Types → `CD_Photo` lists
+   > `CD_assetCloudID` (type String). The Deploy Schema Changes dialog should
+   > list only that one new field. Deploying early is safe: older app versions
+   > ignore it.
+
 3. **Archive (Release build).** In Xcode:
    - Set the run destination to **Any iOS Device (arm64)**.
    - **Product → Archive** and wait for the build to finish.
