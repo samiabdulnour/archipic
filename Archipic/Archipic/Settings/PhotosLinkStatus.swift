@@ -22,6 +22,11 @@ struct PhotosLinkStatus: View {
         if report.unavailable > 0, let action {
             Button(action.title) { action.run() }
         }
+        // Records with no cloud identifier whose device may be gone: offer the
+        // manual date-and-place search.
+        if report.notLinkedYet > 0, report.access == .authorized || report.access == .limited {
+            NavigationLink("Re-link missing photos") { RelinkView() }
+        }
     }
 
     /// One short explanation per cause.
