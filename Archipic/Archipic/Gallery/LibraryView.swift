@@ -30,9 +30,15 @@ struct LibraryView: View {
         Array(repeating: GridItem(.flexible(), spacing: 2), count: columns)
     }
 
+    /// Archive records by the Photos identifier they point at on THIS device,
+    /// so already-tagged photos show their check and tapping one reopens its
+    /// tags instead of creating a second record. A record from another device
+    /// is keyed by this device's answer for its cloud identifier.
     private var referenced: [String: Photo] {
         var m: [String: Photo] = [:]
-        for p in allPhotos { if let id = p.assetLocalID, !id.isEmpty { m[id] = p } }
+        for p in allPhotos {
+            for id in ReferenceResolver.shared.candidateLocalIDs(for: p) { m[id] = p }
+        }
         return m
     }
 
@@ -67,6 +73,9 @@ struct LibraryView: View {
             .background(Palette.paper.ignoresSafeArea())
         }
         .task { await loadAssets() }
+        // Photos tagged here get their cloud identifier straight away, so the
+        // other devices can find them.
+        .onDisappear { ReferenceResolver.shared.refresh() }
         .fullScreenCover(item: $tagTarget, onDismiss: endTagging) { photo in
             TagSheetView(photo: photo,
                          batchPhotos: batchTargets.count > 1 ? batchTargets : nil) { tagTarget = nil }
@@ -80,10 +89,11 @@ struct LibraryView: View {
     }
 
     private var grid: some View {
-        ScrollView {
+        let refs = referenced   // build the map once, not once per cell
+        return ScrollView {
             LazyVGrid(columns: cols, spacing: 2) {
                 ForEach(assets, id: \.localIdentifier) { asset in
-                    let existing = referenced[asset.localIdentifier]
+                    let existing = refs[asset.localIdentifier]
                     Button { tapCell(asset, existing: existing) } label: {
                         LibraryCell(asset: asset, tagged: existing != nil,
                                     selecting: selecting,

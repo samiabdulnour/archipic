@@ -14,6 +14,9 @@ struct SettingsView: View {
     @AppStorage("customProjects") private var customProjectsRaw = ""
     @AppStorage("autoSuggestTags") private var autoSuggestTags = true
     @AppStorage("stripGPSOnExport") private var stripGPSOnExport = false
+    #if DEBUG
+    @AppStorage(ReferenceResolver.debugIgnoreLocalIDsKey) private var debugIgnoreLocalIDs = false
+    #endif
 
     @State private var newProject = ""
     @State private var renamingProject: String?
@@ -50,6 +53,19 @@ struct SettingsView: View {
                 } header: { header("Exports") } footer: {
                     Text("Shared photos carry your tags as standard metadata (keywords, caption, title, rating) readable in Lightroom or Bridge. Turn location off to strip GPS when sharing publicly.")
                 }
+                // Only when some records point at the Photos library.
+                if let report = ReferenceResolver.shared.report, report.total > 0 {
+                    Section { PhotosLinkStatus(report: report) } header: { header("Sync") } footer: {
+                        Text("Photos you shoot or tag in Archipic stay in your Photos library. Your other devices show them once iCloud Photos has brought them there.")
+                    }
+                }
+                #if DEBUG
+                Section {
+                    Toggle("Ignore local Photos IDs", isOn: $debugIgnoreLocalIDs)
+                } header: { header("Debug") } footer: {
+                    Text("Debug builds only. Pretends this device's own Photos links don't work, so pictures load through their cloud identifier, as on another device. Quit and reopen Archipic after switching.")
+                }
+                #endif
                 Section {
                     NavigationLink { HowToUseView() } label: { Text("How to use Archipic") }
                     NavigationLink { AboutView() } label: { Text("About Archipic") }
@@ -80,6 +96,10 @@ struct SettingsView: View {
         // so the sheet — and Auto — update correctly without a per-sheet
         // preferredColorScheme override.
         .onChange(of: appearance) { _, new in Settings.applyAppearance(new) }
+        .onAppear { ReferenceResolver.shared.refresh(in: .zero) }   // fresh counts for Sync
+        #if DEBUG
+        .onChange(of: debugIgnoreLocalIDs) { ReferenceResolver.shared.refresh(in: .zero) }
+        #endif
     }
 
     /// A settings row that leaves the app (App Store, share sheet): plain text like

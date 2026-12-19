@@ -785,6 +785,8 @@ extension View {
 struct PhotoThumbnail: View {
     let photo: Photo
     @State private var image: UIImage?
+    /// Bumped to load again when a Photos lookup lands (see the onChange below).
+    @State private var retry = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -811,7 +813,7 @@ struct PhotoThumbnail: View {
                         .allowsHitTesting(false)
                 }
             }
-            .task(id: "\(photo.id)#\(photo.hasEdits)") {
+            .task(id: "\(photo.id)#\(photo.hasEdits)#\(retry)") {
                 // Reset first: this cell is reused for different photos (grid and
                 // board-miniature recycling), so keeping a present image would show
                 // the previous photo's bitmap. Keying on id+hasEdits also reruns
@@ -821,8 +823,8 @@ struct PhotoThumbnail: View {
                 // Videos carry their (framing-cropped) poster in imageData.
                 if photo.isVideo, !photo.imageData.isEmpty {
                     base = await Self.thumbnail(from: photo.imageData, maxPixel: 400)
-                } else if let id = photo.assetLocalID, !id.isEmpty {
-                    base = await PhotosLibrary.image(localID: id, maxPixel: 400)
+                } else if photo.isReference {
+                    base = await PhotosLibrary.image(for: photo, maxPixel: 400)
                 } else {
                     base = await Self.thumbnail(from: photo.imageData, maxPixel: 400)
                 }
@@ -833,6 +835,13 @@ struct PhotoThumbnail: View {
                     let out = (photo.hasEdits && !photo.isVideo) ? PhotoEdits.render(base, photo) : base
                     withAnimation(.easeOut(duration: 0.3)) { image = out }
                 }
+            }
+            // A shot from another device stays blank until this device has looked
+            // it up by its cloud identifier. When a lookup lands, try a blank
+            // Photos picture again. Cells that already show a picture don't reload.
+            .onChange(of: ReferenceResolver.shared.generation) {
+                guard image == nil, photo.modelContext != nil, photo.isReference else { return }
+                retry += 1
             }
         }
     }

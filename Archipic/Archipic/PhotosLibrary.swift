@@ -18,8 +18,8 @@ enum PhotoImage {
         // imageData, so use that rather than the full-frame Photos still.
         if photo.isVideo, !photo.imageData.isEmpty {
             base = await PhotoThumbnail.thumbnail(from: photo.imageData, maxPixel: 2400)
-        } else if let id = photo.assetLocalID, !id.isEmpty {
-            base = await PhotosLibrary.image(localID: id, maxPixel: 2400)
+        } else if photo.isReference {
+            base = await PhotosLibrary.image(for: photo, maxPixel: 2400)
         } else {
             // Downsample owned pixels too (off-main, via CGImageSource) — a
             // full-res 48MP JPEG decoded uncapped here OOMs the detail/zoom/PDF
@@ -103,10 +103,11 @@ enum PhotosLibrary {
         }
     }
 
-    /// Load the playable AVAsset for a video stored in Photos (downloads from
-    /// iCloud on demand). nil if the asset is gone or isn't a video.
-    static func avAsset(localID: String) async -> AVAsset? {
-        guard let asset = asset(localID: localID), asset.mediaType == .video else { return nil }
+    /// Load the playable AVAsset for a video record that lives in Photos
+    /// (downloads from iCloud on demand). nil if the asset can't be found on
+    /// this device or isn't a video.
+    static func avAsset(for photo: Photo) async -> AVAsset? {
+        guard let asset = await asset(for: photo), asset.mediaType == .video else { return nil }
         return await withCheckedContinuation { cont in
             var resumed = false
             let opts = PHVideoRequestOptions()
@@ -126,12 +127,22 @@ enum PhotosLibrary {
         return PHAsset.fetchAssets(with: opts)
     }
 
-    static func asset(localID: String) -> PHAsset? {
-        PHAsset.fetchAssets(withLocalIdentifiers: [localID], options: nil).firstObject
+    /// The Photos asset a record points at, on this device. Tries the record's
+    /// own local identifier first, then this device's answer for its cloud
+    /// identifier (see `ReferenceResolver`), so a shot taken on the iPhone is
+    /// found on the iPad too. nil if neither works here (yet).
+    static func asset(for photo: Photo) async -> PHAsset? {
+        let ids = await ReferenceResolver.shared.candidateLocalIDs(for: photo)
+        guard !ids.isEmpty else { return nil }
+        var found: [String: PHAsset] = [:]
+        PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+            .enumerateObjects { asset, _, _ in found[asset.localIdentifier] = asset }
+        return ids.lazy.compactMap { found[$0] }.first
     }
 
-    static func image(localID: String, maxPixel: CGFloat) async -> UIImage? {
-        guard let asset = asset(localID: localID) else { return nil }
+    /// A (downsampled) image of the Photos asset a record points at.
+    static func image(for photo: Photo, maxPixel: CGFloat) async -> UIImage? {
+        guard let asset = await asset(for: photo) else { return nil }
         return await image(asset: asset, maxPixel: maxPixel)
     }
 

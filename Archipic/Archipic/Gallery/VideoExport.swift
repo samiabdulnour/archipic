@@ -13,7 +13,7 @@ enum VideoExport {
         if let data = photo.videoData, !data.isEmpty, let url = VideoTools.writeTemp(data) {
             tempInput = url
             asset = AVURLAsset(url: url)
-        } else if let id = photo.assetLocalID, !id.isEmpty, let a = await PhotosLibrary.avAsset(localID: id) {
+        } else if photo.isReference, let a = await PhotosLibrary.avAsset(for: photo) {
             asset = a
         } else {
             return nil
