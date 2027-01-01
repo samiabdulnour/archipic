@@ -43,9 +43,7 @@ struct ContentView: View {
             ReviewPrompt.noteFirstUseIfNeeded()
             ShareInbox.drain(into: modelContext)   // import anything shared while we were away
             ReferenceResolver.shared.start(with: modelContext)   // link Photos pictures on this device
-            if let request = QuickCapture.consumeCameraRequest() {
-                pendingProject = request.project; showCamera = true
-            }
+            openCameraIfRequested()
         }
         // Lock Screen control / widget tapped while the app was already running:
         // open the camera when we come back to the foreground. Also drain the
@@ -54,11 +52,24 @@ struct ContentView: View {
             guard phase == .active else { return }
             ShareInbox.drain(into: modelContext)
             ReferenceResolver.shared.refresh()
-            if let request = QuickCapture.consumeCameraRequest() {
-                pendingProject = request.project; showCamera = true
-            }
+            openCameraIfRequested()
+        }
+        // A shortcut or control can finish just after the app is already in front.
+        .onReceive(NotificationCenter.default.publisher(for: QuickCapture.requested)) { _ in
+            openCameraIfRequested()
+        }
+        // A tap on the Home Screen or Lock Screen widget.
+        .onOpenURL { url in
+            guard url.scheme == "archipic", url.host() == "capture" else { return }
+            QuickCapture.requestCamera()
         }
         .onChange(of: appearance) { _, newValue in Settings.applyAppearance(newValue) }
+    }
+
+    private func openCameraIfRequested() {
+        guard let request = QuickCapture.consumeCameraRequest() else { return }
+        pendingProject = request.project
+        showCamera = true
     }
 
     /// The gallery in its own navigation stack, with the camera button and the

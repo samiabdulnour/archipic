@@ -1,30 +1,5 @@
 import WidgetKit
 import SwiftUI
-import AppIntents
-
-// MARK: - Quick-capture intent (writes the shared flag, then opens the app)
-
-enum WidgetQuickCapture {
-    static let appGroup = "group.com.samiabdulnour.archive"
-    static let pendingKey = "pendingOpenCamera"
-    static func requestCamera() {
-        UserDefaults(suiteName: appGroup)?.set(true, forKey: pendingKey)
-    }
-}
-
-/// Opens Archipic and jumps straight into the camera. Used by the launch widget
-/// and the Lock Screen / Control Center control.
-struct OpenCameraIntent: AppIntent {
-    static var title: LocalizedStringResource = "Open Camera"
-    static var description = IntentDescription("Open Archipic and start capturing.")
-    static var openAppWhenRun = true
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        WidgetQuickCapture.requestCamera()
-        return .result()
-    }
-}
 
 // MARK: - Launch widget (Home Screen small + Lock Screen circular)
 
@@ -46,7 +21,7 @@ struct LaunchWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        Button(intent: OpenCameraIntent()) {
+        Group {
             switch family {
             case .accessoryCircular:
                 ZStack {
@@ -60,7 +35,9 @@ struct LaunchWidgetView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .buttonStyle(.plain)
+        // Tapping a widget opens the app with this link, which ContentView turns into
+        // the camera. (A button with an action can't open the app from a widget.)
+        .widgetURL(URL(string: "archipic://capture"))
     }
 }
 
