@@ -69,11 +69,18 @@
 			);
 			target = 26AF037F2FDC2CA100072458 /* ArchipicWidgetsExtension */;
 		};
+		26AF03A12FDC2CA200072458 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				OpenCameraIntent.swift,
+			);
+			target = C4858E194151EFA4C655464D /* Archipic */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		266B77B73044487B0083A6A4 /* ShareExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (266B77C33044487B0083A6A4 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = ShareExtension; sourceTree = "<group>"; };
-		26AF03862FDC2CA100072458 /* ArchipicWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (26AF03932FDC2CA200072458 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = ArchipicWidgets; sourceTree = "<group>"; };
+		26AF03862FDC2CA100072458 /* ArchipicWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (26AF03932FDC2CA200072458 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 26AF03A12FDC2CA200072458 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = ArchipicWidgets; sourceTree = "<group>"; };
 		97718CB7683153DB642A6FDB /* Archipic */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Archipic; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 

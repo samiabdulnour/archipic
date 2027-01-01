@@ -53,9 +53,12 @@ struct SettingsView: View {
                 } header: { header("Exports") } footer: {
                     Text("Shared photos carry your tags as standard metadata (keywords, caption, title, rating) readable in Lightroom or Bridge. Turn location off to strip GPS when sharing publicly.")
                 }
+                Section { SyncStatusRow() } header: { header("iCloud sync") } footer: {
+                    Text("Your tags, Boards and the photos kept inside Archipic sync through your own iCloud.")
+                }
                 // Only when some records point at the Photos library.
                 if let report = ReferenceResolver.shared.report, report.total > 0 {
-                    Section { PhotosLinkStatus(report: report) } header: { header("Sync") } footer: {
+                    Section { PhotosLinkStatus(report: report) } header: { header("Photos library") } footer: {
                         Text("Photos you shoot or tag in Archipic stay in your Photos library. Your other devices show them once iCloud Photos has brought them there.")
                     }
                 }
@@ -96,7 +99,10 @@ struct SettingsView: View {
         // so the sheet — and Auto — update correctly without a per-sheet
         // preferredColorScheme override.
         .onChange(of: appearance) { _, new in Settings.applyAppearance(new) }
-        .onAppear { ReferenceResolver.shared.refresh(in: .zero) }   // fresh counts for Sync
+        .onAppear {
+            ReferenceResolver.shared.refresh(in: .zero)   // fresh counts for Photos library
+            SyncMonitor.shared.refreshAccount()
+        }
         #if DEBUG
         .onChange(of: debugIgnoreLocalIDs) { ReferenceResolver.shared.refresh(in: .zero) }
         #endif

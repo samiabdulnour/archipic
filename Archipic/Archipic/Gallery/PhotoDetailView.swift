@@ -12,16 +12,11 @@ struct PhotoDetailView: View {
     @Query(sort: \Photo.createdAt, order: .reverse) private var photos: [Photo]
 
     @State private var selection: String
-    @State private var introspecting = false
+    @State private var zoomed: Presented<UIImage>?   // the photo open full screen
     @State private var confirmDelete = false
-    @State private var showShare = false
     @State private var editing = false
     @State private var refresh = 0          // bump to reload images after an edit
-    @State private var currentImage: UIImage?
-    @State private var exportingVideo = false   // cropping a video for share
-    @State private var shareVideoURL: URL?      // the cropped movie to share
-    @State private var shareStillURL: URL?      // the exported JPEG (with metadata) to share
-    @State private var shareFailed = false      // export/download couldn't produce a file
+    @State private var exporter = ShareExporter()
     @AppStorage("stripGPSOnExport") private var stripGPSOnExport = false
     /// A copied set of human tags, ready to paste onto another photo. Stored as
     /// JSON so it survives paging between photos and app relaunches.
@@ -37,22 +32,11 @@ struct PhotoDetailView: View {
     var body: some View {
         TabView(selection: $selection) {
             ForEach(photos) { photo in
-                PhotoPage(photo: photo, refresh: refresh) { img in currentImage = img; introspecting = true }
+                PhotoPage(photo: photo, refresh: refresh) { zoomed = Presented(value: $0) }
                     .tag(photo.id)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .task(id: "\(selection)#\(refresh)") {
-            currentImage = nil
-            // Re-check identity after the await: a slow load for a photo the user
-            // has already paged away from must not poison currentImage (which Share
-            // and zoom read directly).
-            let target = selection
-            if let c = photos.first(where: { $0.id == target }) {
-                let img = await PhotoImage.full(for: c)
-                if selection == target { currentImage = img }
-            }
-        }
         .background(Palette.paper.ignoresSafeArea())
         .navigationTitle(current.map { $0.createdAt.formatted(date: .abbreviated, time: .shortened) } ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -79,7 +63,7 @@ struct PhotoDetailView: View {
                     }
                     Divider()
                     Button { shareCurrent() } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                        .disabled(exportingVideo || currentImage == nil)   // no empty share sheet mid-load
+                        .disabled(exporter.isWorking)
                     Button(role: .destructive) { confirmDelete = true } label: {
                         Label("Delete", systemImage: "trash")
                     }
@@ -89,71 +73,26 @@ struct PhotoDetailView: View {
                 .disabled(current == nil)
             }
         }
-        .fullScreenCover(isPresented: $introspecting) {
-            IntrospectionView(image: currentImage) { introspecting = false }
+        .fullScreenCover(item: $zoomed) { photo in
+            IntrospectionView(image: photo.value) { zoomed = nil }
         }
         .fullScreenCover(isPresented: $editing) {
             if let current {
                 PhotoEditorView(photo: current) { editing = false; refresh += 1 }
             }
         }
-        .sheet(isPresented: $showShare) {
-            if current?.isVideo == true, let url = shareVideoURL {
-                ActivityView(items: [url])
-            } else if let url = shareStillURL {
-                ActivityView(items: [url])
-            }
-        }
-        .overlay {
-            if exportingVideo {
-                ProgressView("Preparing video…")
-                    .padding(20)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
-            }
-        }
+        .shareExporter(exporter)
         .alert("Delete this photo?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { deleteCurrent() }
             Button("Cancel", role: .cancel) { }
         } message: {
             Text("This permanently removes the photo from your archive.")
         }
-        .alert("Couldn't prepare video", isPresented: $shareFailed) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text("This video isn't available to share right now. If it lives in iCloud, make sure it has finished downloading, then try again.")
-        }
-        .onDisappear {
-            // Remove the temp exports left for the share sheet so they don't linger.
-            if let url = shareVideoURL { try? FileManager.default.removeItem(at: url) }
-            if let url = shareStillURL { try? FileManager.default.removeItem(at: url) }
-        }
     }
 
-    /// Share the current photo's image, or — for a video — a file cropped to its
-    /// framing, exported first (takes a moment to encode).
     private func shareCurrent() {
         guard let current else { return }
-        if current.isVideo {
-            let aspect = currentImage.map { $0.size.width / max(1, $0.size.height) } ?? (3.0 / 4.0)
-            exportingVideo = true
-            shareVideoURL = nil
-            Task {
-                let url = await VideoExport.croppedFile(for: current, aspect: aspect)
-                await MainActor.run {
-                    exportingVideo = false
-                    shareVideoURL = url
-                    showShare = (url != nil)
-                    shareFailed = (url == nil)
-                }
-            }
-        } else {
-            // Export a JPEG with the tags embedded as metadata, then share the file.
-            shareStillURL = nil
-            Task {
-                let url = await PhotoExport.jpegURL(for: current, includeGPS: !stripGPSOnExport)
-                await MainActor.run { shareStillURL = url; showShare = (url != nil) }
-            }
-        }
+        exporter.share([current], includeGPS: !stripGPSOnExport)
     }
 
     /// Copy the current photo's human tags to the clipboard (machine tags and the

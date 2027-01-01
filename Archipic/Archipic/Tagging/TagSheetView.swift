@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import SwiftData
 
 /// Post-capture tagging. Binds to a freshly-saved Photo so the image is never

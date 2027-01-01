@@ -163,7 +163,19 @@ final class Photo: Identifiable {
                                 t.source, t.brand, t.model, t.contactName, t.contactCompany,
                                 project]
         parts += t.concepts + t.materials + t.colors + t.visual + t.keywords
-        return parts.compactMap { $0 }.joined(separator: " ").lowercased()
+        return parts.compactMap { $0 }.joined(separator: " ").searchFolded
+    }
+}
+
+extension String {
+    /// Plain lower-case letters for searching, so "Plzen" finds "Plzeň" and
+    /// "Lodz" finds "Łódź". Used on both the query and the text it's looked up in.
+    var searchFolded: String {
+        let s = folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        // Folding leaves letters such as ł, ø and ß alone; this spells them out.
+        // Skipped for plain text, which is nearly all of it.
+        guard !s.utf8.allSatisfy({ $0 < 128 }) else { return s }
+        return (s.applyingTransform(StringTransform("Latin-ASCII"), reverse: false) ?? s).lowercased()
     }
 }
 

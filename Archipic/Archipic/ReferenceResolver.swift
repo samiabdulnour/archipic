@@ -40,10 +40,10 @@ final class ReferenceResolver {
     /// shows. Grid cells watch it and retry a picture that's still blank.
     private(set) var generation = 0
 
-    /// What Settings → Sync shows. nil until the first check has finished.
+    /// What Settings → Photos library shows. nil until the first check has finished.
     private(set) var report: Report?
 
-    /// Counts for Settings → Sync.
+    /// Counts for Settings → Photos library.
     struct Report: Equatable {
         /// Photos access on this device, for the reason line and its button.
         var access: PHAuthorizationStatus
@@ -211,7 +211,7 @@ final class ReferenceResolver {
         watcher = w
     }
 
-    // MARK: Buttons for Settings → Sync
+    // MARK: Buttons for Settings → Photos library
 
     /// Ask for read access. Only from a button the owner tapped.
     func requestAccess() async {

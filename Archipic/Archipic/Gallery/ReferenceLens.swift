@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// The Reference lens — browse the archive by what's in the photos.
 /// Outer: All / Building / Element / Graphic. Building & Element have inner
@@ -13,6 +14,7 @@ struct ReferenceLens: View {
     @State private var buildingDim = "typology"
     @State private var elementDim = "element"
     @State private var pinchBase: Int?
+    @State private var photoToDelete: Photo?
 
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
 
@@ -39,6 +41,16 @@ struct ReferenceLens: View {
                 grid(photos.filter { $0.humanTags.type != nil })
             }
         }
+        // Same question as the other lenses. A photo kept only in Archipic has no
+        // other copy, so one slipped tap must not remove it.
+        .alert("Delete this photo?", isPresented: Binding(
+            get: { photoToDelete != nil }, set: { if !$0 { photoToDelete = nil } })) {
+            Button("Delete", role: .destructive) {
+                if let p = photoToDelete { modelContext.delete(p); try? modelContext.save() }
+                photoToDelete = nil
+            }
+            Button("Cancel", role: .cancel) { photoToDelete = nil }
+        } message: { Text("This permanently removes the photo from your archive.") }
     }
 
     // MARK: Inner picker
@@ -90,9 +102,7 @@ struct ReferenceLens: View {
                 }
                 ForEach(groups, id: \.0) { group in
                     VStack(alignment: .leading, spacing: 8) {
-                        NavigationLink {
-                            CategoryHero(title: group.0, photos: group.1)
-                        } label: {
+                        NavigationLink(value: CategoryRoute(title: group.0, photoIDs: group.1.map(\.id))) {
                             HStack {
                                 Text(group.0).font(.headline).foregroundStyle(Palette.ink)
                                 Spacer()
@@ -100,13 +110,14 @@ struct ReferenceLens: View {
                                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.ink3)
                             }
                             .padding(.horizontal, 14)
+                            .contentShape(Rectangle())   // the whole row, not just its text
                         }
                         .buttonStyle(.plain)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 4) {
                                 ForEach(group.1.prefix(12)) { p in
                                     NavigationLink(value: p.id) {
-                                        PhotoThumbnail(photo: p).frame(width: 96, height: 96).clipped()
+                                        PhotoThumbnail(photo: p).frame(width: 96, height: 96).clipped().contentShape(Rectangle())
                                     }.buttonStyle(.plain)
                                 }
                             }
@@ -125,7 +136,7 @@ struct ReferenceLens: View {
             LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(items) { p in
                     NavigationLink(value: p.id) {
-                        PhotoThumbnail(photo: p).aspectRatio(1, contentMode: .fill).clipped()
+                        PhotoThumbnail(photo: p).aspectRatio(1, contentMode: .fill).clipped().contentShape(Rectangle())
                             .overlay { if p.isFavorite { Rectangle().strokeBorder(Color.red, lineWidth: 2) } }
                             .overlay(alignment: .topLeading) { TileBadges(photo: p).padding(4) }
                     }
@@ -136,9 +147,7 @@ struct ReferenceLens: View {
                                   systemImage: p.isFavorite ? "heart.slash" : "heart")
                         }
                         Divider()
-                        Button(role: .destructive) {
-                            modelContext.delete(p); try? modelContext.save()
-                        } label: { Label("Delete", systemImage: "trash") }
+                        Button(role: .destructive) { photoToDelete = p } label: { Label("Delete", systemImage: "trash") }
                     }
                 }
             }
@@ -157,16 +166,27 @@ struct ReferenceLens: View {
     }
 }
 
-/// Drill-down: all photos for one category, grouped by year (newest first).
-private struct CategoryHero: View {
+/// Opens a category page. A plain value, like the photo links: mixing value links
+/// with links that carry their own view put pages in the wrong order, so tapping a
+/// photo on a category page seemed to do nothing. It holds ids rather than photos,
+/// so a photo deleted meanwhile is simply left out.
+struct CategoryRoute: Hashable {
     let title: String
-    let photos: [Photo]
+    let photoIDs: [String]
+}
+
+/// Drill-down: all photos for one category, grouped by year (newest first).
+struct CategoryHero: View {
+    let route: CategoryRoute
+    @Query private var allPhotos: [Photo]
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
 
     private var byYear: [(Int, [Photo])] {
         let cal = Calendar.current
-        let map = Dictionary(grouping: photos) { cal.component(.year, from: $0.createdAt) }
+        let ids = Set(route.photoIDs)
+        let map = Dictionary(grouping: allPhotos.filter { ids.contains($0.id) }) { cal.component(.year, from: $0.createdAt) }
         return map.sorted { $0.key > $1.key }
+            .map { ($0.key, $0.value.sorted { $0.createdAt > $1.createdAt }) }
     }
 
     var body: some View {
@@ -177,7 +197,7 @@ private struct CategoryHero: View {
                         LazyVGrid(columns: cols, spacing: 2) {
                             ForEach(items) { p in
                                 NavigationLink(value: p.id) {
-                                    PhotoThumbnail(photo: p).aspectRatio(1, contentMode: .fill).clipped()
+                                    PhotoThumbnail(photo: p).aspectRatio(1, contentMode: .fill).clipped().contentShape(Rectangle())
                                         .overlay { if p.isFavorite { Rectangle().strokeBorder(Color.red, lineWidth: 2) } }
                                 }.buttonStyle(.plain)
                             }
@@ -194,7 +214,7 @@ private struct CategoryHero: View {
             }
         }
         .background(Palette.paper.ignoresSafeArea())
-        .navigationTitle(title)
+        .navigationTitle(route.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }
