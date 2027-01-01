@@ -102,7 +102,7 @@ struct CameraView: View {
             TagSheetView(photo: photo,
                          onDeleted: { deletedShot = photo; tagTarget = nil },
                          pendingSave: { photosSaves[$0] }) { tagTarget = nil }
-                .environment(\.releaseCamera, { await camera.release() })
+                .environment(\.liveCamera, camera)
         }
         .modifier(DeleteShot(target: $toastDeleteTarget, pendingSave: { photosSaves[$0] },
                              onDeleted: removeRecord))
@@ -529,7 +529,9 @@ struct CameraView: View {
                         .font(.subheadline)
                         .foregroundStyle(Color(hex: "16140F").opacity(0.6))
                 }
-                Spacer(minLength: 8)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)   // stay on one line beside the two buttons
+                Spacer(minLength: 0)
                 Button {
                     toastHideItem?.cancel()
                     withAnimation(.easeInOut(duration: 0.2)) { savedToast = nil }

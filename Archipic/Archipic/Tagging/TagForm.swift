@@ -16,7 +16,7 @@ struct TagForm: View {
 
     @Query private var allPhotos: [Photo]
     @State private var showLabelCamera = false
-    @Environment(\.releaseCamera) private var releaseCamera
+    @Environment(\.liveCamera) private var liveCamera
     @State private var labelPickerItem: PhotosPickerItem?
     @State private var showFullscreenLabel = false
     @State private var placeSuggestions: [String] = []
@@ -78,7 +78,7 @@ struct TagForm: View {
     /// first, because the label camera can't run at the same time.
     private func openLabelCamera() {
         Task { @MainActor in
-            await releaseCamera()
+            await liveCamera?.release()
             showLabelCamera = true
         }
     }

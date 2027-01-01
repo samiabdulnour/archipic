@@ -2,9 +2,10 @@ import SwiftUI
 import UIKit
 
 extension EnvironmentValues {
-    /// Switches Archipic's own camera off and waits until it is, so the system
-    /// camera below can start. `CameraView` provides it; elsewhere it does nothing.
-    @Entry var releaseCamera: () async -> Void = {}
+    /// Archipic's own camera, when a view is shown on top of it (`CameraView`
+    /// provides it; nil elsewhere). It has to be released before the system camera
+    /// below can start.
+    @Entry var liveCamera: CameraController? = nil
 }
 
 /// A minimal one-shot camera capture (UIImagePickerController) used for quick
