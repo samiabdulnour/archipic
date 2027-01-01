@@ -284,14 +284,14 @@ extension TagVocab {
     /// Search the vocabulary, ranked: exact match, then prefix, then contains,
     /// then a match on the category name (so "landscape" lists its elements).
     static func search(_ query: String) -> [Hit] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).searchFolded
         guard !q.isEmpty else { return [] }
         func score(_ h: Hit) -> Int {
-            let l = h.label.lowercased()
+            let l = h.label.searchFolded
             if l == q { return 0 }
             if l.hasPrefix(q) { return 1 }
             if l.contains(q) { return 2 }
-            if h.context.lowercased().contains(q) { return 3 }
+            if h.context.searchFolded.contains(q) { return 3 }
             return Int.max
         }
         var scored: [(hit: Hit, rank: Int)] = []

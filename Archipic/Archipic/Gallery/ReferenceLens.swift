@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// The Reference lens — browse the archive by what's in the photos.
 /// Outer: All / Building / Element / Graphic. Building & Element have inner
@@ -13,6 +14,7 @@ struct ReferenceLens: View {
     @State private var buildingDim = "typology"
     @State private var elementDim = "element"
     @State private var pinchBase: Int?
+    @State private var photoToDelete: Photo?
 
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
 
@@ -39,6 +41,16 @@ struct ReferenceLens: View {
                 grid(photos.filter { $0.humanTags.type != nil })
             }
         }
+        // Same question as the other lenses. A photo kept only in Archipic has no
+        // other copy, so one slipped tap must not remove it.
+        .alert("Delete this photo?", isPresented: Binding(
+            get: { photoToDelete != nil }, set: { if !$0 { photoToDelete = nil } })) {
+            Button("Delete", role: .destructive) {
+                if let p = photoToDelete { modelContext.delete(p); try? modelContext.save() }
+                photoToDelete = nil
+            }
+            Button("Cancel", role: .cancel) { photoToDelete = nil }
+        } message: { Text("This permanently removes the photo from your archive.") }
     }
 
     // MARK: Inner picker
@@ -136,9 +148,7 @@ struct ReferenceLens: View {
                                   systemImage: p.isFavorite ? "heart.slash" : "heart")
                         }
                         Divider()
-                        Button(role: .destructive) {
-                            modelContext.delete(p); try? modelContext.save()
-                        } label: { Label("Delete", systemImage: "trash") }
+                        Button(role: .destructive) { photoToDelete = p } label: { Label("Delete", systemImage: "trash") }
                     }
                 }
             }

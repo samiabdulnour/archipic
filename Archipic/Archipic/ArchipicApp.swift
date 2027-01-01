@@ -30,6 +30,9 @@ struct ArchipicApp: App {
     let container: ModelContainer
 
     init() {
+        // Listen before the store opens, so the first sync steps aren't missed.
+        SyncMonitor.shared.start()
+        ShareExporter.removeOldFiles()
         do {
             container = try Self.makeContainer()
         } catch {
@@ -37,7 +40,7 @@ struct ArchipicApp: App {
             // kill, or a migration error. Move it ASIDE (never delete) and retry
             // once; CloudKit re-syncs the archive into the fresh store. This
             // avoids a permanent launch crash-loop that would lock the owner out
-            // of their archive (and of Settings → Export).
+            // of their archive.
             Self.moveStoreAside()
             do {
                 container = try Self.makeContainer()

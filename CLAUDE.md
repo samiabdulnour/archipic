@@ -76,6 +76,8 @@ Archipic/Archipic/
   Photo.swift             Photo model + HumanTags + TagClipboard
   PhotosLibrary.swift     Photos-library access and asset loading
   QuickCapture.swift      Fast capture entry point
+  ShareExporter.swift     Files for the share sheet: progress, cancel, warnings
+  PhotoExport.swift       Full-size JPEG with edits and tag metadata
   Palette.swift           Colour tokens
   Camera/                 AVFoundation capture, looks, level, video, picker
   Tagging/                Tag sheet, form, vocabulary, suggester, photo editor

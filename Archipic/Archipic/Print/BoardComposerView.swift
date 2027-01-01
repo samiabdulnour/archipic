@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import SwiftData
 import PDFKit
 
@@ -513,7 +514,7 @@ private struct BoardPhotoPicker: View {
     /// the photo's tag text OR (if it's 4 digits) the year it was taken.
     private var candidates: [Photo] {
         let base = allPhotos.filter { !excluding.contains($0.id) }
-        let words = search.lowercased().split(separator: " ").map(String.init)
+        let words = search.searchFolded.split(separator: " ").map(String.init)
         guard !words.isEmpty else { return base }
         let cal = Calendar.current
         return base.filter { p in
