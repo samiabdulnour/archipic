@@ -12,11 +12,10 @@ struct PhotoDetailView: View {
     @Query(sort: \Photo.createdAt, order: .reverse) private var photos: [Photo]
 
     @State private var selection: String
-    @State private var introspecting = false
+    @State private var zoomed: Presented<UIImage>?   // the photo open full screen
     @State private var confirmDelete = false
     @State private var editing = false
     @State private var refresh = 0          // bump to reload images after an edit
-    @State private var currentImage: UIImage?
     @State private var exporter = ShareExporter()
     @AppStorage("stripGPSOnExport") private var stripGPSOnExport = false
     /// A copied set of human tags, ready to paste onto another photo. Stored as
@@ -33,22 +32,11 @@ struct PhotoDetailView: View {
     var body: some View {
         TabView(selection: $selection) {
             ForEach(photos) { photo in
-                PhotoPage(photo: photo, refresh: refresh) { img in currentImage = img; introspecting = true }
+                PhotoPage(photo: photo, refresh: refresh) { zoomed = Presented(value: $0) }
                     .tag(photo.id)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .task(id: "\(selection)#\(refresh)") {
-            currentImage = nil
-            // Re-check identity after the await: a slow load for a photo the user
-            // has already paged away from must not poison currentImage (which Share
-            // and zoom read directly).
-            let target = selection
-            if let c = photos.first(where: { $0.id == target }) {
-                let img = await PhotoImage.full(for: c)
-                if selection == target { currentImage = img }
-            }
-        }
         .background(Palette.paper.ignoresSafeArea())
         .navigationTitle(current.map { $0.createdAt.formatted(date: .abbreviated, time: .shortened) } ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -85,8 +73,8 @@ struct PhotoDetailView: View {
                 .disabled(current == nil)
             }
         }
-        .fullScreenCover(isPresented: $introspecting) {
-            IntrospectionView(image: currentImage) { introspecting = false }
+        .fullScreenCover(item: $zoomed) { photo in
+            IntrospectionView(image: photo.value) { zoomed = nil }
         }
         .fullScreenCover(isPresented: $editing) {
             if let current {

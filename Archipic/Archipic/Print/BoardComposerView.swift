@@ -16,10 +16,8 @@ struct BoardComposerView: View {
     @State private var layout: BoardLayout
     @State private var order: [String]          // ordered photo ids
     @State private var working = false
-    @State private var shareURL: URL?
-    @State private var showShare = false
-    @State private var previewURL: URL?
-    @State private var showPreview = false
+    @State private var sharing: Presented<URL>?
+    @State private var previewing: Presented<URL>?
     @State private var showAddPhotos = false
     @State private var confirmDelete = false
     @Environment(\.horizontalSizeClass) private var hSize
@@ -180,12 +178,12 @@ struct BoardComposerView: View {
                         .padding(22).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
                 }
             }
-            .sheet(isPresented: $showShare, onDismiss: {
+            .sheet(item: $sharing, onDismiss: {
                 // Exporting a board is a genuine success moment — ask for a review
                 // once the share sheet closes (gated to once per version).
                 ReviewPrompt.ask(requestReview)
-            }) { if let shareURL { ActivityView(items: [shareURL]) } }
-            .sheet(isPresented: $showPreview) { if let previewURL { BoardPreviewSheet(url: previewURL) } }
+            }) { ActivityView(items: [$0.value]) }
+            .sheet(item: $previewing) { BoardPreviewSheet(url: $0.value) }
             .sheet(isPresented: $showAddPhotos) {
                 BoardPhotoPicker(excluding: Set(order)) { ids in
                     for id in ids where !order.contains(id) { order.append(id) }
@@ -319,7 +317,7 @@ struct BoardComposerView: View {
         working = true
         let url = await BoardRenderer.makePDF(photos: orderedPhotos, layout: layout, title: title, mark: showMark)
         working = false
-        if let url { shareURL = url; showShare = true }
+        if let url { sharing = Presented(value: url) }
     }
 
     /// Export the board as an image at the layout's own size, and hand it to the
@@ -331,7 +329,7 @@ struct BoardComposerView: View {
         working = true
         let url = await BoardRenderer.makeImage(photos: orderedPhotos, pixels: pixels, title: title, mark: showMark)
         working = false
-        if let url { shareURL = url; showShare = true }
+        if let url { sharing = Presented(value: url) }
     }
 
     /// Render the board and show it full-screen — the same PDF that Export
@@ -341,7 +339,7 @@ struct BoardComposerView: View {
         working = true
         let url = await BoardRenderer.makePDF(photos: orderedPhotos, layout: layout, title: title, mark: showMark)
         working = false
-        if let url { previewURL = url; showPreview = true }
+        if let url { previewing = Presented(value: url) }
     }
 }
 

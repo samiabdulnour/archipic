@@ -84,6 +84,7 @@ Archipic/Archipic/
   ShareExporter.swift     Files for the share sheet: progress, cancel, warnings
   PhotoExport.swift       Full-size JPEG with edits and tag metadata
   Palette.swift           Colour tokens
+  Presented.swift         Passes a value into a sheet safely; use with item:
   Camera/                 AVFoundation capture, looks, level, video, picker
   Tagging/                Tag sheet, form, vocabulary, suggester, photo editor
   Gallery/                Grid, library, reference lens, detail, video playback
