@@ -74,6 +74,7 @@ struct ContentView: View {
                 .navigationDestination(for: String.self) { id in
                     PhotoDetailView(photoID: id)
                 }
+                .navigationDestination(for: CategoryRoute.self) { CategoryHero(route: $0) }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { showCamera = true } label: {

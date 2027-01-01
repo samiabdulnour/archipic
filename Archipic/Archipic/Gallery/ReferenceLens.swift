@@ -102,9 +102,7 @@ struct ReferenceLens: View {
                 }
                 ForEach(groups, id: \.0) { group in
                     VStack(alignment: .leading, spacing: 8) {
-                        NavigationLink {
-                            CategoryHero(title: group.0, photos: group.1)
-                        } label: {
+                        NavigationLink(value: CategoryRoute(title: group.0, photoIDs: group.1.map(\.id))) {
                             HStack {
                                 Text(group.0).font(.headline).foregroundStyle(Palette.ink)
                                 Spacer()
@@ -112,6 +110,7 @@ struct ReferenceLens: View {
                                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.ink3)
                             }
                             .padding(.horizontal, 14)
+                            .contentShape(Rectangle())   // the whole row, not just its text
                         }
                         .buttonStyle(.plain)
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -167,16 +166,27 @@ struct ReferenceLens: View {
     }
 }
 
-/// Drill-down: all photos for one category, grouped by year (newest first).
-private struct CategoryHero: View {
+/// Opens a category page. A plain value, like the photo links: mixing value links
+/// with links that carry their own view put pages in the wrong order, so tapping a
+/// photo on a category page seemed to do nothing. It holds ids rather than photos,
+/// so a photo deleted meanwhile is simply left out.
+struct CategoryRoute: Hashable {
     let title: String
-    let photos: [Photo]
+    let photoIDs: [String]
+}
+
+/// Drill-down: all photos for one category, grouped by year (newest first).
+struct CategoryHero: View {
+    let route: CategoryRoute
+    @Query private var allPhotos: [Photo]
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
 
     private var byYear: [(Int, [Photo])] {
         let cal = Calendar.current
-        let map = Dictionary(grouping: photos) { cal.component(.year, from: $0.createdAt) }
+        let ids = Set(route.photoIDs)
+        let map = Dictionary(grouping: allPhotos.filter { ids.contains($0.id) }) { cal.component(.year, from: $0.createdAt) }
         return map.sorted { $0.key > $1.key }
+            .map { ($0.key, $0.value.sorted { $0.createdAt > $1.createdAt }) }
     }
 
     var body: some View {
@@ -204,7 +214,7 @@ private struct CategoryHero: View {
             }
         }
         .background(Palette.paper.ignoresSafeArea())
-        .navigationTitle(title)
+        .navigationTitle(route.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }
