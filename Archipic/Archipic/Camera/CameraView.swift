@@ -88,6 +88,15 @@ struct CameraView: View {
             LocationProvider.shared.stop()
             releaseOrientation()
         }
+        // Leaving the app (Home, another app, or locking the phone) clears the
+        // perspective correction. iOS keeps the app in memory, so otherwise the
+        // camera came back hours later still skewed for the previous building.
+        // Opening Control Centre or a notification doesn't count as leaving.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            camera.setKeystoneStrength(0)
+            keystoneWasZero = true
+            if tool == .keystone { tool = .none }
+        }
         // Keep the live keystone (skew) straightening the world's verticals as the
         // phone turns: held sideways, the sky is at the frame's side, not its top.
         .onChange(of: motion.iconAngle, initial: true) { _, angle in
