@@ -443,6 +443,9 @@ struct GalleryView: View {
         PhotoThumbnail(photo: photo)
             .aspectRatio(1, contentMode: .fill)
             .clipped()
+            // Clipping only hides the overflow; without this the hidden part of a
+            // tall or wide photo still caught taps meant for its neighbour.
+            .contentShape(Rectangle())
             .overlay { if photo.isFavorite {
                 Rectangle().strokeBorder(Color.red, lineWidth: 2)
             } }

@@ -118,7 +118,7 @@ struct ReferenceLens: View {
                             HStack(spacing: 4) {
                                 ForEach(group.1.prefix(12)) { p in
                                     NavigationLink(value: p.id) {
-                                        PhotoThumbnail(photo: p).frame(width: 96, height: 96).clipped()
+                                        PhotoThumbnail(photo: p).frame(width: 96, height: 96).clipped().contentShape(Rectangle())
                                     }.buttonStyle(.plain)
                                 }
                             }
@@ -137,7 +137,7 @@ struct ReferenceLens: View {
             LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(items) { p in
                     NavigationLink(value: p.id) {
-                        PhotoThumbnail(photo: p).aspectRatio(1, contentMode: .fill).clipped()
+                        PhotoThumbnail(photo: p).aspectRatio(1, contentMode: .fill).clipped().contentShape(Rectangle())
                             .overlay { if p.isFavorite { Rectangle().strokeBorder(Color.red, lineWidth: 2) } }
                             .overlay(alignment: .topLeading) { TileBadges(photo: p).padding(4) }
                     }
@@ -187,7 +187,7 @@ private struct CategoryHero: View {
                         LazyVGrid(columns: cols, spacing: 2) {
                             ForEach(items) { p in
                                 NavigationLink(value: p.id) {
-                                    PhotoThumbnail(photo: p).aspectRatio(1, contentMode: .fill).clipped()
+                                    PhotoThumbnail(photo: p).aspectRatio(1, contentMode: .fill).clipped().contentShape(Rectangle())
                                         .overlay { if p.isFavorite { Rectangle().strokeBorder(Color.red, lineWidth: 2) } }
                                 }.buttonStyle(.plain)
                             }
