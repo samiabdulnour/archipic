@@ -569,7 +569,7 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Archipic saves your location with each photo you take, so the Map view can show where you found each building, detail or reference. For example, you can later pull up every façade you photographed on a trip to Porto. Location is only used while the camera is open.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Archipic records sound with the videos you capture.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Archipic saves the photos and videos you capture into your Photos library.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Archipic reads your photo library so you can tag existing photos without making copies.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Archipic reads your photo library so you can tag existing photos without making copies, and deletes a shot from it when you ask.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIBackgroundModes = "remote-notification";
@@ -607,7 +607,7 @@
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Archipic saves your location with each photo you take, so the Map view can show where you found each building, detail or reference. For example, you can later pull up every façade you photographed on a trip to Porto. Location is only used while the camera is open.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Archipic records sound with the videos you capture.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Archipic saves the photos and videos you capture into your Photos library.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Archipic reads your photo library so you can tag existing photos without making copies.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Archipic reads your photo library so you can tag existing photos without making copies, and deletes a shot from it when you ask.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIBackgroundModes = "remote-notification";

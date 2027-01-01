@@ -15,6 +15,12 @@ struct TagSheetView: View {
     var previousProject: String? = nil
     var progress: (current: Int, total: Int)? = nil
     var onExit: (() -> Void)? = nil
+    /// Set by the camera for the shot just taken: shows a Delete button, and is
+    /// called once the picture is gone from Photos. The camera then closes this
+    /// sheet and removes the record.
+    var onDeleted: (() -> Void)? = nil
+    /// The shot's Photos-library write, if it is still running.
+    var pendingSave: (String) -> Task<String?, Never>? = { _ in nil }
     var onDone: () -> Void
 
     @Environment(\.modelContext) private var modelContext
@@ -27,6 +33,7 @@ struct TagSheetView: View {
     @State private var labelImage: UIImage?
     @AppStorage("autoSuggestTags") private var autoSuggestTags = true
     @State private var suggestion: HumanTags?
+    @State private var deleteTarget: Photo?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,12 +60,17 @@ struct TagSheetView: View {
             headerImage = img
             // On-device suggestion for an untagged photo (opt-in). Stored separately
             // in machineTagsData; surfaced as a banner the owner confirms.
-            if autoSuggestTags, tags.type == nil, let img, let s = await TagSuggester.suggest(for: img) {
+            if autoSuggestTags, tags.type == nil, let img, let s = await TagSuggester.suggest(for: img),
+               // The shot can be deleted from this sheet while the suggestion is
+               // worked out; writing to a deleted record crashes.
+               !Task.isCancelled, photo.modelContext != nil {
                 suggestion = s
                 photo.machineTagsData = (try? JSONEncoder().encode(s)) ?? Data()
             }
         }
         .interactiveDismissDisabled(false)
+        .modifier(DeleteShot(target: $deleteTarget, pendingSave: pendingSave,
+                             onDeleted: { _ in onDeleted?() }))
         .fullScreenCover(isPresented: $showFullscreen) {
             IntrospectionView(image: headerImage) { showFullscreen = false }
         }
@@ -149,6 +161,9 @@ struct TagSheetView: View {
             .overlay(alignment: .bottomTrailing) {
                 saveButton.padding(.trailing, 24).padding(.bottom, 18)
             }
+            .overlay(alignment: .topLeading) {
+                if onDeleted != nil { deleteButton.padding(.leading, 16).padding(.top, 10) }
+            }
     }
 
     /// Skip — a frosted-glass pill that picks up the photo behind it.
@@ -165,6 +180,21 @@ struct TagSheetView: View {
             .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
         }
         .buttonStyle(.plain)
+    }
+
+    /// Delete — for a wrong shot. Away from Skip and Save, so it isn't hit by habit.
+    private var deleteButton: some View {
+        Button { deleteTarget = photo } label: {
+            Image(systemName: "trash")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(photo.isVideo ? "Delete video" : "Delete photo")
     }
 
     /// Save — the primary action: always a lemon pill with dark text. Tagging is

@@ -103,6 +103,33 @@ enum PhotosLibrary {
         }
     }
 
+    enum DeleteResult { case deleted, cancelled, notAllowed, failed }
+
+    /// Delete one picture or video from the Photos library. iOS always asks the
+    /// user itself first, and the item then waits in Recently Deleted for 30 days.
+    ///
+    /// Saving only needs permission to *add*; deleting needs access to the library,
+    /// so the first delete can also bring up the system's permission question.
+    static func delete(localID: String) async -> DeleteResult {
+        let access = await requestAuthorization()
+        guard access == .authorized || access == .limited else { return .notAllowed }
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [localID], options: nil).firstObject else {
+            // With full access, not found means already gone. With limited access it
+            // may only be hidden from us, so don't claim it was deleted.
+            return access == .authorized ? .deleted : .notAllowed
+        }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.deleteAssets([asset] as NSArray)
+            }
+            return .deleted
+        } catch let error as PHPhotosError where error.code == .userCancelled {
+            return .cancelled
+        } catch {
+            return .failed
+        }
+    }
+
     /// Load the playable AVAsset for a video record that lives in Photos
     /// (downloads from iCloud on demand). nil if the asset can't be found on
     /// this device or isn't a video.

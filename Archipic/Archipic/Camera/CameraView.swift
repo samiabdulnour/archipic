@@ -25,6 +25,13 @@ struct CameraView: View {
     @State private var savedToast: Photo?
     @State private var savedToastIsVideo = false
     @State private var toastHideItem: DispatchWorkItem?
+
+    // Deleting the shot just taken
+    @State private var toastDeleteTarget: Photo?     // trash tapped on the toast
+    @State private var deletedShot: Photo?           // gone from Photos; record removed once the sheet closes
+    /// Photos-library writes still running, by record id, so a quick delete can
+    /// wait for the write instead of leaving the picture behind.
+    @State private var photosSaves: [String: Task<String?, Never>] = [:]
     @State private var showSettings = false
     @State private var showProjectPicker = false
     @State private var tool: CameraTool = .none
@@ -86,9 +93,19 @@ struct CameraView: View {
         .onChange(of: motion.iconAngle, initial: true) { _, angle in
             camera.setDeviceOrientation(iconAngle: angle)
         }
-        .fullScreenCover(item: $tagTarget, onDismiss: { camera.start() }) { photo in
-            TagSheetView(photo: photo) { tagTarget = nil }
+        .fullScreenCover(item: $tagTarget, onDismiss: {
+            camera.start()
+            // Only now: the sheet still draws the record while it slides away,
+            // and reading a deleted SwiftData model crashes.
+            if let shot = deletedShot { deletedShot = nil; removeRecord(shot) }
+        }) { photo in
+            TagSheetView(photo: photo,
+                         onDeleted: { deletedShot = photo; tagTarget = nil },
+                         pendingSave: { photosSaves[$0] }) { tagTarget = nil }
+                .environment(\.releaseCamera, { await camera.release() })
         }
+        .modifier(DeleteShot(target: $toastDeleteTarget, pendingSave: { photosSaves[$0] },
+                             onDeleted: removeRecord))
         .sheet(isPresented: $showSettings) {
             CameraSettingsSheet(camera: camera, tagMode: $tagMode)
         }
@@ -516,7 +533,20 @@ struct CameraView: View {
                 Button {
                     toastHideItem?.cancel()
                     withAnimation(.easeInOut(duration: 0.2)) { savedToast = nil }
-                    camera.stop()
+                    toastDeleteTarget = photo
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(Color(hex: "16140F"))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(savedToastIsVideo ? "Delete video" : "Delete photo")
+                Button {
+                    toastHideItem?.cancel()
+                    withAnimation(.easeInOut(duration: 0.2)) { savedToast = nil }
+                    camera.pause()
                     tagTarget = photo
                 } label: {
                     Text("Tag now")
@@ -697,7 +727,7 @@ struct CameraView: View {
                 try? modelContext.save()
                 savedCount += 1
                 if tagMode == .full {
-                    camera.stop()
+                    camera.pause()
                     tagTarget = photo
                 } else {
                     // Lite mode: no tag sheet — confirm with a toast offering a
@@ -708,19 +738,21 @@ struct CameraView: View {
                 // record to a reference (one copy, no duplicate) — off the hot
                 // path so it never delays the preview. If Photos isn't permitted,
                 // the shot simply stays owned in-app.
-                Task.detached(priority: .utility) {
-                    guard let localID = await PhotosLibrary.saveImage(data, coordinate: coord) else { return }
-                    await MainActor.run {
-                        // The owned Photo may have been deleted while the Photos
-                        // write was in flight; mutating a deleted SwiftData model
-                        // throws an uncatchable ObjC exception, so bail if it's gone
-                        // (its context is cleared once delete+save has run).
-                        guard photo.modelContext != nil else { return }
-                        photo.assetLocalID = localID
-                        photo.imageData = Data()   // pixels now live in Photos
-                        try? modelContext.save()
-                    }
+                let id = photo.id
+                let save = Task.detached(priority: .utility) {
+                    await PhotosLibrary.saveImage(data, coordinate: coord)
                 }
+                photosSaves[id] = save
+                let localID = await save.value
+                photosSaves[id] = nil
+                // The owned Photo may have been deleted while the Photos write was
+                // in flight; mutating a deleted SwiftData model throws an
+                // uncatchable ObjC exception, so bail if it's gone (its context is
+                // cleared once delete+save has run).
+                guard let localID, photo.modelContext != nil else { return }
+                photo.assetLocalID = localID
+                photo.imageData = Data()   // pixels now live in Photos
+                try? modelContext.save()
             }
         }
     }
@@ -778,12 +810,19 @@ struct CameraView: View {
             savedCount += 1
             try? FileManager.default.removeItem(at: url)   // source persisted → temp no longer needed
             if tagMode == .full {
-                camera.stop()
+                camera.pause()
                 tagTarget = photo
             } else {
                 showSavedToast(photo)
             }
         }
+    }
+
+    /// Take a just-deleted shot out of Archipic, once Photos has let it go.
+    private func removeRecord(_ photo: Photo) {
+        guard photo.modelContext != nil else { return }
+        modelContext.delete(photo)
+        try? modelContext.save()
     }
 
     private func showSavedToast(_ photo: Photo) {
@@ -1098,6 +1137,10 @@ private struct FocusExposureView: View {
     @GestureState private var pinching = false
     /// Pending tap-to-focus, deferred a beat so a second finger (pinch) cancels it.
     @State private var focusTask: Task<Void, Never>?
+    /// Where a tap still waiting for that beat wants to focus; nil once it has.
+    @State private var pendingFocus: CGPoint?
+    /// True once the finger has really moved, so this is a drag and not a tap.
+    @State private var adjusting = false
 
     var body: some View {
         ZStack {
@@ -1146,23 +1189,38 @@ private struct FocusExposureView: View {
                     // focus/exposure to that point. If a second finger lands, the
                     // pinch cancels this task instead.
                     focusTask?.cancel()
+                    pendingFocus = lp
                     focusTask = Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 110_000_000)
-                        guard !Task.isCancelled, !pinching else { return }
-                        camera.focusAndExpose(atLayerPoint: lp)   // also zeroes the sun
-                        reveal()
+                        guard !Task.isCancelled else { return }
+                        commitFocus()
                     }
                     return   // don't adjust exposure / reveal on the initial touch
                 }
                 // Subsequent moves = single-finger drag-to-expose (up brighter,
                 // down darker, ≈90pt per EV). Skipped while pinching.
                 guard !ignoring, !pinching else { return }
+                // A fingertip always wobbles a few points during a tap. That used
+                // to count as adjusting the sun by hand, which pins focus and
+                // exposure until the next tap — so after an ordinary tap the
+                // camera could stop adapting to new subjects. Only a real drag
+                // (10 pt) counts now, measured from there so nothing jumps.
                 let dy = value.location.y - value.startLocation.y
-                bias = Float(max(-2, min(2, Double(-dy) / 90)))
+                let slop: CGFloat = 10
+                if !adjusting {
+                    guard abs(dy) > slop else { return }
+                    adjusting = true
+                    commitFocus()   // focus first; it also resets the sun
+                }
+                let travel = dy > 0 ? max(0, dy - slop) : min(0, dy + slop)
+                bias = Float(max(-2, min(2, Double(-travel) / 90)))
                 camera.setExposureBias(bias)
                 reveal()
             }
             .onEnded { _ in
+                // A quick tap is over before the beat is: focus now, don't wait.
+                commitFocus()
+                adjusting = false
                 gestureStarted = false
                 ignoring = false
                 scheduleHide()
@@ -1174,11 +1232,23 @@ private struct FocusExposureView: View {
             .updating($pinching) { _, state, _ in state = true }
             .onChanged { value in
                 focusTask?.cancel()   // a pinch cancels a pending tap-to-focus
+                pendingFocus = nil
                 let anchor = pinchAnchor ?? camera.zoomFactor
                 if pinchAnchor == nil { pinchAnchor = anchor }
                 camera.setZoom(anchor * value.magnification)
             }
             .onEnded { _ in pinchAnchor = nil }
+    }
+
+    /// Focus and meter at the waiting tap, once. Does nothing if it already
+    /// happened or a pinch took over.
+    private func commitFocus() {
+        focusTask?.cancel()
+        guard let target = pendingFocus else { return }
+        pendingFocus = nil
+        guard !pinching else { return }
+        camera.focusAndExpose(atLayerPoint: target)   // also zeroes the sun
+        reveal()
     }
 
     private func reveal() {

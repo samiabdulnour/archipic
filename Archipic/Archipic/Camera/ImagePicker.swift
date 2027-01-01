@@ -1,6 +1,12 @@
 import SwiftUI
 import UIKit
 
+extension EnvironmentValues {
+    /// Switches Archipic's own camera off and waits until it is, so the system
+    /// camera below can start. `CameraView` provides it; elsewhere it does nothing.
+    @Entry var releaseCamera: () async -> Void = {}
+}
+
 /// A minimal one-shot camera capture (UIImagePickerController) used for quick
 /// secondary snaps like an exhibition label — distinct from the full custom
 /// camera flow. Returns the captured image as JPEG `Data`.
