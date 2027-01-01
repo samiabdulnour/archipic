@@ -62,16 +62,21 @@ Group inbox that the app drains on launch; the store never moves).
 - **Location:** CoreLocation, captured with the photo so the Map lens works.
   Requested only while capturing.
 - **Maps:** MapKit.
-- **Crash recovery:** if the SwiftData store fails to open, `ArchipicApp` moves
-  it aside as `default.store.corrupt-<timestamp>` (never deletes it) and retries
-  once, letting CloudKit re-populate a fresh store. This exists to prevent a
-  permanent launch crash-loop that would lock the user out of their own archive.
+- **Crash recovery:** if the SwiftData store fails to open and SQLite confirms
+  the file is damaged, `StoreRecovery` moves it and its companion files into a
+  `default.store.corrupt-<timestamp>` folder beside it (never deletes them) and
+  retries once, letting CloudKit re-populate a fresh store. A full disk or an
+  unreadable file never triggers it. The store lives in the App Group container,
+  so always take its location from `ModelConfiguration.url`. This exists to
+  prevent a permanent launch crash-loop that would lock the user out of their
+  own archive.
 
 ### File map
 
 ```
 Archipic/Archipic/
-  ArchipicApp.swift        App entry, ModelContainer, store recovery
+  ArchipicApp.swift        App entry, ModelContainer
+  StoreRecovery.swift     Sets a damaged archive file aside, never deletes it
   ContentView.swift       Root navigation
   Photo.swift             Photo model + HumanTags + TagClipboard
   PhotosLibrary.swift     Photos-library access and asset loading

@@ -28,52 +28,45 @@ struct ArchipicApp: App {
     // private iCloud (CloudKit) so it syncs across their devices and is backed
     // up automatically.
     let container: ModelContainer
+    /// Explains an archive that looks empty after a repair. Dismissing it clears it.
+    @AppStorage(StoreRecovery.noticeKey) private var archiveWasSetAside = false
 
     init() {
         // Listen before the store opens, so the first sync steps aren't missed.
         SyncMonitor.shared.start()
         ShareExporter.removeOldFiles()
+        let config = ModelConfiguration(cloudKitDatabase: .automatic)
         do {
-            container = try Self.makeContainer()
+            container = try Self.makeContainer(config)
         } catch {
-            // The local store failed to open — e.g. corrupted by a mid-write OOM
-            // kill, or a migration error. Move it ASIDE (never delete) and retry
-            // once; CloudKit re-syncs the archive into the fresh store. This
-            // avoids a permanent launch crash-loop that would lock the owner out
-            // of their archive.
-            Self.moveStoreAside()
+            // The archive didn't open. If its file is damaged (say the phone died
+            // mid-write), set it ASIDE, never delete it, and start a fresh one that
+            // iCloud fills up again. Otherwise every launch would end here. For any
+            // other cause, such as a full disk, leave the archive alone.
+            guard StoreRecovery.isDamaged(config.url) else {
+                fatalError("Could not open the archive: \(error)")
+            }
             do {
-                container = try Self.makeContainer()
+                try StoreRecovery.setAside(config.url)
+                container = try Self.makeContainer(config)
             } catch {
-                fatalError("Could not create ModelContainer after recovery: \(error)")
+                fatalError("Could not open the archive after recovery: \(error)")
             }
         }
     }
 
-    private static func makeContainer() throws -> ModelContainer {
-        let config = ModelConfiguration(cloudKitDatabase: .automatic)
-        return try ModelContainer(for: Photo.self, Board.self, configurations: config)
-    }
-
-    /// Rename the default SwiftData store (and its -wal/-shm sidecars) to a
-    /// timestamped `.corrupt-<n>` so a fresh store can open. Kept, not deleted,
-    /// so the bytes remain available for manual recovery.
-    private static func moveStoreAside() {
-        let fm = FileManager.default
-        guard let support = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                        appropriateFor: nil, create: false) else { return }
-        let stamp = Int(Date().timeIntervalSince1970)
-        for suffix in ["", "-wal", "-shm"] {
-            let src = support.appendingPathComponent("default.store\(suffix)")
-            guard fm.fileExists(atPath: src.path) else { continue }
-            let dst = support.appendingPathComponent("default.store\(suffix).corrupt-\(stamp)")
-            try? fm.moveItem(at: src, to: dst)
-        }
+    private static func makeContainer(_ config: ModelConfiguration) throws -> ModelContainer {
+        try ModelContainer(for: Photo.self, Board.self, configurations: config)
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .alert("Your archive was repaired", isPresented: $archiveWasSetAside) {
+                    Button("OK", role: .cancel) { }
+                } message: {
+                    Text("The archive file on this device was damaged, so Archipic started a fresh one. Photos already in iCloud will come back as it syncs. The damaged file was kept on this device.")
+                }
         }
         .modelContainer(container)
     }
