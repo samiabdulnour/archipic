@@ -85,9 +85,13 @@ struct ContentView: View {
     }
 
     private func openCamera(project: String? = nil) {
-        // Already open: leave it alone, a recording may be running.
-        guard camera == nil else { return }
-        camera = Presented(value: project)
+        if camera == nil {
+            camera = Presented(value: project)
+        } else if let project {
+            // Already open, often because Archipic launches into the camera just
+            // before the shortcut's request arrives: only switch the project.
+            camera?.value = project
+        }
     }
 
     /// The gallery in its own navigation stack, with the camera button and the

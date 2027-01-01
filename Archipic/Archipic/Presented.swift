@@ -7,5 +7,6 @@ import Foundation
 /// the value from before it was set, unless the screen underneath also uses it.
 struct Presented<Value>: Identifiable {
     let id = UUID()
-    let value: Value
+    /// Changing this updates the open screen; a new `Presented` would reopen it.
+    var value: Value
 }
