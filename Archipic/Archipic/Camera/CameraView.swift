@@ -75,6 +75,10 @@ struct CameraView: View {
             if let p = initialProject { camera.currentProject = p }
             lockToPortrait()   // the viewfinder is portrait-only (see AppOrientation)
         }
+        // The same request can arrive just after the camera has opened.
+        .onChange(of: initialProject) { _, project in
+            if let project { camera.currentProject = project }
+        }
         .onDisappear {
             camera.stop()
             motion.stop()

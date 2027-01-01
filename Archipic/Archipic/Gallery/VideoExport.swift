@@ -4,8 +4,18 @@ import AVFoundation
 /// file matches what you shot (the stored movie itself is full-sensor; the
 /// aspect is a framing crop applied here at export time via a video composition).
 enum VideoExport {
-    /// Produce a temp .mov cropped to `aspect` (width / height). nil on failure.
-    static func croppedFile(for photo: Photo, aspect: CGFloat) async -> URL? {
+    /// Write the video into `folder`, cropped to the shape of its poster frame,
+    /// which is how the shot was framed. nil on failure.
+    @MainActor static func file(for photo: Photo, in folder: URL) async -> URL? {
+        let poster = await PhotoImage.full(for: photo)
+        guard photo.modelContext != nil else { return nil }
+        let aspect = poster.map { $0.size.width / max(1, $0.size.height) } ?? (3.0 / 4.0)
+        let day = photo.createdAt.formatted(.iso8601.year().month().day())
+        let out = ShareExporter.freeURL("Archipic \(day)", ext: "mov", in: folder)
+        return await croppedFile(for: photo, aspect: aspect, to: out)
+    }
+
+    private static func croppedFile(for photo: Photo, aspect: CGFloat, to out: URL) async -> URL? {
         // Resolve the source movie (a temp file for the in-app fallback bytes, or
         // the Photos asset for a reference).
         var tempInput: URL?
@@ -48,9 +58,6 @@ enum VideoExport {
         comp.instructions = [instruction]
 
         guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else { return nil }
-        let out = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Archipic-\(photo.id.prefix(6)).mov")
-        try? FileManager.default.removeItem(at: out)
         export.outputURL = out
         export.outputFileType = .mov
         export.videoComposition = comp

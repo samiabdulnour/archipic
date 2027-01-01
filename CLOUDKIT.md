@@ -40,8 +40,8 @@ again after any model change.
    - one with a **Captured label** (creates the label asset field),
    - one assigned to a **Project**,
    - one taken with **location on** (creates the lat/long fields).
-   Open **Settings → iCloud sync** and confirm the account shows **Available**
-   and Status reaches **Synced** — that means the records reached Development.
+   Open **Settings → iCloud sync** and confirm it reaches
+   **Synced** — that means the records reached Development.
 
 2. **Open the CloudKit Console:** https://icloud.developer.apple.com
    → sign in with the Apple ID for team **N6QDF49V2G**
@@ -93,9 +93,9 @@ you **Archive**. (Only if you ever switch to *manual* signing would you set
 - **Two devices, same Apple ID**, app installed on both → capture on one, it
   appears on the other. Give it a few seconds to minutes — CloudKit sync is
   *eventually consistent* and needs a network connection.
-- **Settings → iCloud sync** shows: account availability, "Syncing…" while
-  active, and "Synced <time ago>" when done.
-- If the account reads **Not signed in**, sync is paused until the user signs
+- **Settings → iCloud sync** shows "Syncing…" while active, "Synced" with the time
+  when done, and "Not synced" with the reason when a sync fails.
+- If it reads **Not signed in to iCloud**, sync is paused until the user signs
   into iCloud in iOS Settings.
 
 ---

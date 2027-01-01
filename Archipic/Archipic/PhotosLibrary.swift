@@ -33,6 +33,14 @@ enum PhotoImage {
         guard photo.modelContext != nil else { return base }
         return (photo.hasEdits && !photo.isVideo) ? PhotoEdits.render(base, photo) : base
     }
+
+    /// The original picture file, for sharing at full size. Downloads it from
+    /// iCloud when this device only keeps a smaller copy. nil if it can't be had.
+    @MainActor static func originalData(for photo: Photo) async -> Data? {
+        guard photo.isReference else { return photo.imageData.isEmpty ? nil : photo.imageData }
+        guard let asset = await PhotosLibrary.asset(for: photo) else { return nil }
+        return await PhotosLibrary.originalData(asset: asset)
+    }
 }
 
 enum PhotosLibrary {
@@ -144,6 +152,20 @@ enum PhotosLibrary {
     static func image(for photo: Photo, maxPixel: CGFloat) async -> UIImage? {
         guard let asset = await asset(for: photo) else { return nil }
         return await image(asset: asset, maxPixel: maxPixel)
+    }
+
+    /// The asset's own file, including any changes made to it in the Photos app.
+    static func originalData(asset: PHAsset) async -> Data? {
+        await withCheckedContinuation { cont in
+            var resumed = false
+            let opts = PHImageRequestOptions()
+            opts.isNetworkAccessAllowed = true
+            opts.deliveryMode = .highQualityFormat
+            opts.version = .current
+            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: opts) { data, _, _, _ in
+                if !resumed { resumed = true; cont.resume(returning: data) }
+            }
+        }
     }
 
     /// Load a (downsampled) image for an asset. `maxPixel == 0` → full size.

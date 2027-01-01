@@ -9,6 +9,10 @@ enum QuickCapture {
     private static let pendingKey = "pendingOpenCamera"
     private static let projectKey = "pendingProject"
 
+    /// Posted when a request is made while the app is already in front, so it is
+    /// picked up straight away. OpenCameraIntent posts the same name.
+    static let requested = Notification.Name("archipicCameraRequested")
+
     private static var defaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
 
     /// A pending "open the camera" request, with the project it was made for.
@@ -34,6 +38,7 @@ enum QuickCapture {
         d.set(true, forKey: pendingKey)
         let p = project?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if p.isEmpty { d.removeObject(forKey: projectKey) } else { d.set(p, forKey: projectKey) }
+        NotificationCenter.default.post(name: requested, object: nil)
     }
 
 }

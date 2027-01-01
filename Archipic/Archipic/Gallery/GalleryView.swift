@@ -68,8 +68,7 @@ struct GalleryView: View {
     @State private var selecting = false
     @State private var selected: Set<String> = []
     @State private var confirmDelete = false
-    @State private var shareItems: [Any] = []   // JPEG file URLs (with metadata)
-    @State private var showShare = false
+    @State private var exporter = ShareExporter()
     @AppStorage("stripGPSOnExport") private var stripGPSOnExport = false
     @State private var composerSelection: BoardSelection?   // selection to compose into a board
     @State private var showBoards = false             // saved-boards shelf
@@ -120,7 +119,7 @@ struct GalleryView: View {
     }
 
     private var filtered: [Photo] {
-        let words = search.lowercased().split(separator: " ").map(String.init)
+        let words = search.searchFolded.split(separator: " ").map(String.init)
         let cal = Calendar.current
         return photos.filter { p in
             if filterFavorites && !p.isFavorite { return false }
@@ -212,7 +211,7 @@ struct GalleryView: View {
             Button("Delete", role: .destructive) { deleteSelected() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("This can't be undone.") }
-        .sheet(isPresented: $showShare) { ActivityView(items: shareItems) }
+        .shareExporter(exporter)
         // iPad presents the composer full-screen so its two-pane layout has room
         // (a page sheet reports a compact width and would stay single-column);
         // iPhone keeps the sheet.
@@ -444,6 +443,9 @@ struct GalleryView: View {
         PhotoThumbnail(photo: photo)
             .aspectRatio(1, contentMode: .fill)
             .clipped()
+            // Clipping only hides the overflow; without this the hidden part of a
+            // tall or wide photo still caught taps meant for its neighbour.
+            .contentShape(Rectangle())
             .overlay { if photo.isFavorite {
                 Rectangle().strokeBorder(Color.red, lineWidth: 2)
             } }
@@ -465,13 +467,7 @@ struct GalleryView: View {
     }
 
     private func shareOne(_ photo: Photo) {
-        // Export a JPEG file with the tags embedded as metadata (references and
-        // edits included via PhotoImage.full).
-        Task {
-            if let url = await PhotoExport.jpegURL(for: photo, includeGPS: !stripGPSOnExport) {
-                shareItems = [url]; showShare = true
-            }
-        }
+        exporter.share([photo], includeGPS: !stripGPSOnExport)
     }
 
     private func toggleSelect(_ p: Photo) {
@@ -520,7 +516,7 @@ struct GalleryView: View {
     private var selectionBar: some View {
         HStack {
             Button { shareSelected() } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                .disabled(selected.isEmpty)
+                .disabled(selected.isEmpty || exporter.isWorking)
             Spacer()
             Button { composeBoard() } label: { Label("Board", systemImage: "doc.richtext") }
                 .disabled(selected.isEmpty)
@@ -553,18 +549,7 @@ struct GalleryView: View {
     }
 
     private func shareSelected() {
-        // Export each selection to a JPEG file (with metadata), sequentially, so
-        // only one bitmap is ever in memory — unlike holding N decoded UIImages.
-        let targets = Array(photos.filter { selected.contains($0.id) }.prefix(40))
-        guard !targets.isEmpty else { return }
-        Task {
-            var urls: [URL] = []
-            for p in targets {
-                if let url = await PhotoExport.jpegURL(for: p, includeGPS: !stripGPSOnExport) { urls.append(url) }
-            }
-            guard !urls.isEmpty else { return }
-            shareItems = urls; showShare = true
-        }
+        exporter.share(photos.filter { selected.contains($0.id) }, includeGPS: !stripGPSOnExport)
     }
 
     // MARK: Chrome

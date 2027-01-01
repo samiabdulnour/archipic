@@ -3,7 +3,7 @@ import SwiftData
 import Photos
 import CoreLocation
 
-/// Settings → Sync → "Re-link missing photos".
+/// Settings → Photos library → "Re-link missing photos".
 ///
 /// For records whose picture can't be found on this device and that have no
 /// cloud identifier: usually shots from an iPhone that was wiped before it ever

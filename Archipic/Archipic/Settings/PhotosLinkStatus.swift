@@ -1,7 +1,7 @@
 import SwiftUI
 import Photos
 
-/// The quiet line in Settings → Sync: how many records that point at the
+/// The quiet line in Settings → Photos library: how many records that point at the
 /// Photos library can't show their picture on this device, why, and one
 /// button to fix it where there is one. Reads `ReferenceResolver.report`.
 struct PhotosLinkStatus: View {
