@@ -28,8 +28,6 @@ struct ArchipicApp: App {
     // private iCloud (CloudKit) so it syncs across their devices and is backed
     // up automatically.
     let container: ModelContainer
-    /// Explains an archive that looks empty after a repair. Dismissing it clears it.
-    @AppStorage(StoreRecovery.noticeKey) private var archiveWasSetAside = false
 
     init() {
         // Listen before the store opens, so the first sync steps aren't missed.
@@ -62,11 +60,6 @@ struct ArchipicApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .alert("Your archive was repaired", isPresented: $archiveWasSetAside) {
-                    Button("OK", role: .cancel) { }
-                } message: {
-                    Text("The archive file on this device was damaged, so Archipic started a fresh one. Photos already in iCloud will come back as it syncs. The damaged file was kept on this device.")
-                }
         }
         .modelContainer(container)
     }

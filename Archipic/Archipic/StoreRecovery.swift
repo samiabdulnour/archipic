@@ -15,6 +15,7 @@ enum StoreRecovery {
     /// Only a clear "yes" counts. Any other trouble (can't open, locked, disk full) is a "no".
     static func isDamaged(_ store: URL) -> Bool {
         guard FileManager.default.fileExists(atPath: store.path) else { return false }
+        if hasBrokenHeader(store) { return true }
 
         var db: OpaquePointer?
         defer { sqlite3_close(db) }
@@ -33,6 +34,20 @@ enum StoreRecovery {
         guard step == SQLITE_ROW else { return meansDamage(step) }
         guard let text = sqlite3_column_text(check, 0) else { return false }
         return String(cString: text) != "ok"
+    }
+
+    /// Every SQLite file starts with the same 16 letters, and bytes 21 to 23 are
+    /// always 64, 32, 32. SwiftData refuses the file when they're wrong. The
+    /// SQLite check can miss that, because it may read a good copy from the -wal file.
+    private static func hasBrokenHeader(_ store: URL) -> Bool {
+        // A file that can't be read, or is still empty, says nothing about damage.
+        guard let file = try? FileHandle(forReadingFrom: store) else { return false }
+        defer { try? file.close() }
+        guard let read = try? file.read(upToCount: 100), !read.isEmpty else { return false }
+        let header = [UInt8](read)
+        guard header.count == 100 else { return true }
+        return Array(header[0..<16]) != Array("SQLite format 3\0".utf8)
+            || Array(header[21...23]) != [64, 32, 32]
     }
 
     private static func meansDamage(_ code: Int32) -> Bool {

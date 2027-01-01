@@ -13,6 +13,9 @@ struct ContentView: View {
     @AppStorage("appearance") private var appearance = "auto"
     @AppStorage("welcomed") private var welcomed = false
     @AppStorage("launchScreen") private var launchScreen = "camera"   // camera | gallery
+    /// Set when a damaged archive was set aside; cleared only when the user taps OK.
+    @AppStorage(StoreRecovery.noticeKey) private var archiveWasSetAside = false
+    @State private var showRepairNotice = false
 
     var body: some View {
         Group {
@@ -35,11 +38,18 @@ struct ContentView: View {
         .fullScreenCover(isPresented: Binding(get: { !welcomed }, set: { welcomed = !$0 })) {
             WelcomeView { welcomed = true; showCamera = true }
         }
+        // Explains an archive that looks empty after a repair.
+        .alert("Your archive was repaired", isPresented: $showRepairNotice) {
+            Button("OK") { archiveWasSetAside = false }
+        } message: {
+            Text("The archive file on this device was damaged, so Archipic started a fresh one. Photos already in iCloud will come back as it syncs. The damaged file was kept on this device.")
+        }
         // Drive appearance at the window level so it applies everywhere —
         // including sheets — and Auto cleanly reverts to the system setting
         // (preferredColorScheme(nil) doesn't reliably clear on a sheet).
         .onAppear {
             Settings.applyAppearance(appearance)
+            if archiveWasSetAside && welcomed { showRepairNotice = true }
             ReviewPrompt.noteFirstUseIfNeeded()
             ShareInbox.drain(into: modelContext)   // import anything shared while we were away
             ReferenceResolver.shared.start(with: modelContext)   // link Photos pictures on this device
@@ -68,6 +78,8 @@ struct ContentView: View {
 
     private func openCameraIfRequested() {
         guard let request = QuickCapture.consumeCameraRequest() else { return }
+        // The repair notice comes first: iOS can't show it and the camera together.
+        guard !archiveWasSetAside else { return }
         pendingProject = request.project
         showCamera = true
     }
@@ -103,7 +115,8 @@ struct ContentView: View {
                 .onAppear {
                     if !didAutoOpen && welcomed {
                         didAutoOpen = true
-                        if launchScreen == "camera" { showCamera = true }
+                        // Not over the repair notice, which has to be read first.
+                        if launchScreen == "camera" && !archiveWasSetAside { showCamera = true }
                     }
                 }
         }
