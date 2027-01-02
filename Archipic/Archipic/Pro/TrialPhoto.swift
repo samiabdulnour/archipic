@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// One photo in the trial: what the phone thought, what Sami said, and what a
+/// One photo in the trial: what the phone thought, what the person said, and what a
 /// recogniser guessed. These stay in separate fields for good, so a guess can
 /// never pass for a person's answer.
 ///
