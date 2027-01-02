@@ -10,8 +10,8 @@ if __name__=="__main__":
     tot=0
     for i,n in enumerate(ns):
         d=d_of(n); tot+=len(d)
-        for px,ox,oy in ((96,10,8),(27,115,40)):
-            g=Image.open(io.BytesIO(cairosvg.svg2png(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{d}"/></svg>'.encode(),output_width=px,output_height=px)))
+        for px,ox,oy in ((96,10,8),(28,115,40)):
+            g=Image.open(io.BytesIO(cairosvg.svg2png(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><path d="{d}"/></svg>'.encode(),output_width=px,output_height=px)))
             im.paste(g,(i%cols*cw+ox,i//cols*ch+oy),g)
         dr.text((i%cols*cw+10,i//cols*ch+112),n,fill="black",font_size=15)
     im.save("/tmp/sheet.png"); print(len(ns),tot)
