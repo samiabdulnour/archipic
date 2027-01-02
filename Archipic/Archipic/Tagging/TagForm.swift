@@ -151,7 +151,7 @@ struct TagForm: View {
                     ForEach(hits) { hit in
                         Button { apply(hit) } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: hit.symbol).font(.system(size: 15)).frame(width: 24)
+                                TagGlyph(name: hit.symbol, size: 15).frame(width: 24)
                                     .foregroundStyle(Palette.ink2)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(LocalizedStringKey(hit.label)).font(.system(size: 15)).foregroundStyle(Palette.ink)
@@ -208,7 +208,7 @@ struct TagForm: View {
             typologySection
             if let typ = tags.typology, typ != "Landscape" {
                 let rooms = TagVocab.roomsFor(typ)
-                if !rooms.isEmpty { roomSection(rooms) }
+                if !rooms.isEmpty { roomSection(rooms, title: TagVocab.roomTitle(for: typ)) }
             }
         }
         if enabled("concept") { conceptSection }
@@ -382,8 +382,7 @@ struct TagForm: View {
     // MARK: Illustrated sections
 
     private func symbolArt(_ group: String, _ id: String) -> some View {
-        Image(systemName: TagVocab.symbol(group, id))
-            .font(.system(size: 21, weight: .regular))
+        TagGlyph(name: TagVocab.symbol(group, id), size: 21)
             .symbolVariant(.fill)   // filled SF Symbols — more graphic, App Store-like
     }
 
@@ -394,8 +393,8 @@ struct TagForm: View {
         }
     }
 
-    private func roomSection(_ rooms: [TagOption]) -> some View {
-        tileSection("Room") {
+    private func roomSection(_ rooms: [TagOption], title: String) -> some View {
+        tileSection(title) {
             ForEach(rooms) { r in
                 CompactTile(label: r.label, selected: tags.room == r.id) {
                     symbolArt("room", r.id)
@@ -422,7 +421,7 @@ struct TagForm: View {
             ForEach(TagVocab.typology, id: \.self) { ty in
                 CompactTile(label: ty, selected: tags.typology == ty) {
                     symbolArt("typology", ty)
-                } action: { tags.typology = (tags.typology == ty) ? nil : ty }
+                } action: { TagVocab.setTypology(tags.typology == ty ? nil : ty, in: &tags) }
             }
         }
     }
