@@ -87,6 +87,8 @@ struct RecogniserScore: Equatable, Sendable {
     var photos = 0
     /// Left out because the answer was edited after the guess was seen.
     var changedAfterGuess = 0
+    /// Answers outside the vocabulary, in the scored photos.
+    var dropped = 0
 
     init(_ all: [TrialPhoto]) {
         for photo in all where photo.inTestSet {
@@ -95,6 +97,7 @@ struct RecogniserScore: Equatable, Sendable {
                 continue
             }
             photos += 1
+            dropped += photo.guess?.dropped?.count ?? 0
             for (field, verdict) in verdicts {
                 var score = fields[field] ?? Field()
                 switch verdict {
@@ -118,7 +121,9 @@ struct RecogniserScore: Equatable, Sendable {
               photo.answerChangedAfterGuess != true else { return nil }
         var out: [TrialField: TrialCompare.Verdict] = [:]
         for (field, right) in answer.values where field.isScored && !right.isEmpty {
-            out[field] = TrialCompare.verdict(field, right: right, guess: guess.facts[field])
+            // An answer that had to be dropped is a wrong answer, not a missing one.
+            let wasDropped = guess.facts[field] == nil && guess.dropped?.contains { $0.field == field } == true
+            out[field] = wasDropped ? .wrong : TrialCompare.verdict(field, right: right, guess: guess.facts[field])
         }
         return out
     }

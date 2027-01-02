@@ -6,6 +6,7 @@ import SwiftUI
 struct TrialFieldEditor: View {
     let field: TrialField
     @Binding var answer: TrialAnswer
+    var offersUnknown = true
 
     private var options: [TagOption] { TrialVocabulary.options(for: field, given: answer.values) }
     private var isUnknown: Bool { answer.unknown.contains(field) }
@@ -18,7 +19,7 @@ struct TrialFieldEditor: View {
                     ForEach(options) { option in
                         TrialChip(label: option.label, selected: chosen.contains(option.id)) { tap(option.id) }
                     }
-                    unknownChip
+                    if offersUnknown { unknownChip }
                 }
             } else {
                 if !isUnknown {
@@ -28,7 +29,7 @@ struct TrialFieldEditor: View {
                         .padding(10)
                         .background(Palette.tile, in: RoundedRectangle(cornerRadius: 12))
                 }
-                ChipGrid { unknownChip }
+                if offersUnknown { ChipGrid { unknownChip } }
             }
         }
         .padding(.vertical, 4)

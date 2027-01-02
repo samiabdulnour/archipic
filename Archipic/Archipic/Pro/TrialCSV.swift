@@ -20,6 +20,8 @@ enum TrialCSV {
             if field.isScored { header.append("\(name) result") }
         }
 
+        header.append("guesses not in vocabulary")
+
         var rows = [header]
         for (number, photo) in photos.enumerated() {
             var row = [String(number + 1),
@@ -47,6 +49,7 @@ enum TrialCSV {
                 row.append(guess?.facts[field]?.confidence.rawValue ?? "")
                 if field.isScored { row.append(verdicts[field]?.rawValue ?? "") }
             }
+            row.append((guess?.dropped ?? []).map { "\($0.field.title.lowercased()): \($0.value)" }.joined(separator: "; "))
             rows.append(row)
         }
         return rows.map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"

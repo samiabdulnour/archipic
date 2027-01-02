@@ -33,6 +33,13 @@ enum TrialField: String, Codable, CodingKeyRepresentable, CaseIterable, Identifi
         }
     }
 
+    /// Behind "Add more" on the label screen: everything else that can be scored.
+    static func optional(for type: String?) -> [TrialField] {
+        (tagOptions(for: type) + facts).filter {
+            $0 != .type && $0.isScored && !required(for: type).contains($0)
+        }
+    }
+
     /// The tag options that make sense for a type, in the order they're shown.
     static func tagOptions(for type: String?) -> [TrialField] {
         switch type {

@@ -234,9 +234,20 @@ final class TrialModel {
               let image = await TrialScanner.picture(asset, maxPixel: 1024),
               let jpeg = RecogniserInput.picture(from: image) else { throw CocoaError(.fileReadUnknown) }
         let input = RecogniserInput(jpeg: jpeg, location: data.sendLocation ? asset.location?.coordinate : nil)
-        let guess = try await TrialRecognisers.current.recognise(input)
-        update(id) { $0.guess = guess }
+        let guess = TrialSuggestion.checked(try await TrialRecognisers.current.recognise(input))
+        update(id) { $0.guess = guess; $0.confirmed = nil }
         save()
     }
+
+    func confirm(_ id: String, _ field: TrialField, _ value: [String], _ how: TrialConfirmed.How) {
+        update(id) { $0.confirmed = TrialSuggestion.confirming(field, value, how, in: $0) }
+    }
+
+    func acceptAll(_ id: String) {
+        update(id) { $0.confirmed = TrialSuggestion.acceptingAll(in: $0) }
+        save()
+    }
+
+    func undo(_ id: String, _ field: TrialField) { update(id) { $0.confirmed?[field] = nil } }
 }
 #endif

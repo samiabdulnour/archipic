@@ -28,10 +28,10 @@ enum TrialVision {
     ]
 
     /// At or above this, a photo goes to "Likely architecture". Measured on free
-    /// pictures: of 16 buildings, rooms and plans, 13 scored 0.2 or more and 3 would
-    /// be missed (a dark stair, a plain floor plan, a villa behind a parked car). None
-    /// of 41 pictures of other things reached it. It's a starting point: the trial
-    /// is there to find out how good it is on real photos.
+    /// pictures: it finds 18 of 23 buildings, rooms and plans, and includes none of
+    /// 41 other things. It misses a dark stair, a plain floor plan and glass walls seen
+    /// close up. That's a starting point: the trial is there to find out how good it
+    /// is on real photos.
     static let threshold = 0.1
 
     /// How large a picture Vision gets. Its models work on smaller ones anyway.

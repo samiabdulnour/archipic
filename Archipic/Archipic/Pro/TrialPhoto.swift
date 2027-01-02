@@ -34,6 +34,9 @@ struct TrialPhoto: Codable, Identifiable, Equatable, Sendable {
     /// The right answer was edited after the guess was on screen, so the guess
     /// may have influenced it. Such photos are left out of the scores.
     var answerChangedAfterGuess: Bool?
+    /// What the person accepted or changed of the guess. Kept apart from both the
+    /// guess and the right answer.
+    var confirmed: [TrialField: TrialConfirmed]?
 
     /// The group it is shown in now.
     var group: Group { movedTo ?? firstPass.group }
@@ -78,8 +81,23 @@ struct TrialGuess: Codable, Equatable, Sendable {
     var facts: [TrialField: TrialFact]
     /// What in the picture led to the guess.
     var evidence: String
+    /// Answers that aren't in Archipic's vocabulary or don't suit the type. They
+    /// were taken out of `facts` and count as mistakes.
+    var dropped: [TrialDropped]?
 
     var values: TrialValues { facts.mapValues(\.value) }
+}
+
+struct TrialDropped: Codable, Equatable, Hashable, Sendable {
+    var field: TrialField
+    var value: String
+}
+
+/// The person's decision about one suggested field.
+struct TrialConfirmed: Codable, Equatable, Sendable {
+    enum How: String, Codable, Sendable { case accepted, edited, cleared }
+    var value: [String]
+    var how: How
 }
 
 struct TrialFact: Codable, Equatable, Sendable {

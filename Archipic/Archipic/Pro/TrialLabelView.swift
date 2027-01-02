@@ -50,6 +50,7 @@ private struct TrialLabelForm: View {
 
     private let model = TrialModel.shared
     @State private var answer: TrialAnswer
+    @State private var showsMore = false
 
     init(photo: TrialPhoto, position: Int, total: Int, goBack: (() -> Void)?, goOn: (() -> Void)?) {
         self.photo = photo; self.position = position; self.total = total
@@ -88,7 +89,14 @@ private struct TrialLabelForm: View {
                             TrialFieldEditor(field: field, answer: $answer)
                         }
                     }
-                    TrialFieldEditor(field: .architect, answer: $answer)
+                    DisclosureGroup(isExpanded: $showsMore) {
+                        ForEach(TrialField.optional(for: answer.values.first(.type))) { field in
+                            // Rooms depend on the typology, and some have none.
+                            if !field.isFixed || !TrialVocabulary.options(for: field, given: answer.values).isEmpty {
+                                TrialFieldEditor(field: field, answer: $answer)
+                            }
+                        }
+                    } label: { Text("Add more") }
                 }
             } header: { TrialHeader("The right answer") } footer: {
                 Text("Buildings, parts of buildings, and drawings or models of them all count as architecture. Fields you leave empty aren't scored.")
@@ -100,7 +108,13 @@ private struct TrialLabelForm: View {
             }
 
             // Only after saving, so the guess can't influence the answer.
-            if photo.answer != nil { TrialGuessSection(photo: photo) }
+            if photo.answer != nil {
+                Section {
+                    NavigationLink { TrialAnswerView(id: photo.id) } label: { Text("See the recogniser's answer") }
+                } footer: {
+                    Text("If you change your answer after seeing it, this photo no longer counts in the scores.")
+                }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {

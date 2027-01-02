@@ -77,8 +77,9 @@ struct TrialResultsView: View {
                     } header: { TrialHeader(LocalizedStringKey(field.title)) }
                 }
             }
-            if score.changedAfterGuess > 0 {
-                Section { CountRow("Left out: changed after seeing the guess", score.changedAfterGuess) }
+            Section {
+                CountRow("Answers that aren't in Archipic's vocabulary", score.dropped)
+                CountRow("Photos left out: changed after seeing the guess", score.changedAfterGuess)
             }
         }
     }

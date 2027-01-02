@@ -8,6 +8,7 @@ struct TrialRecogniserView: View {
     @State private var failed = 0
 
     private var recogniser: any PhotoRecogniser { TrialRecognisers.current }
+    private var answered: [TrialPhoto] { model.labelled.filter { $0.guess != nil } }
     private var waiting: [TrialPhoto] { model.labelled.filter { $0.guess == nil } }
 
     var body: some View {
@@ -16,7 +17,7 @@ struct TrialRecogniserView: View {
                 if recogniser.isSample { SampleBanner() }
                 LabeledContent("In use", value: recogniser.name)
             } footer: {
-                Text("No real recogniser is connected yet. The sample gives the same made-up answer for every photo, so you can see how the screens work.")
+                Text("No real recogniser is connected yet. The sample gives made-up answers, so you can see how the screens work.")
             }
             Section {
                 Toggle("Send location", isOn: Binding(get: { model.data.sendLocation }, set: { model.setSendLocation($0) }))
@@ -36,6 +37,18 @@ struct TrialRecogniserView: View {
                 if failed > 0 { Text("\(failed) photos got no answer. Try again later.") }
                 else { Text("Only photos with a saved right answer are included.") }
             }
+            if !answered.isEmpty {
+                Section {
+                    ForEach(answered) { photo in
+                        NavigationLink { TrialAnswerView(id: photo.id) } label: {
+                            HStack(spacing: 12) {
+                                TrialPicture(id: photo.id, maxPixel: 200).frame(width: 48, height: 48).clipped()
+                                Text(photo.guess?.values.first(.building) ?? photo.guess?.values.first(.title) ?? "No name")
+                            }
+                        }
+                    }
+                } header: { TrialHeader("Answers") }
+            }
         }
         .trialForm("Recogniser")
     }
@@ -48,50 +61,6 @@ struct TrialRecogniserView: View {
             do { try await model.recognise(id) } catch { failed += 1 }
         }
         progress = nil
-    }
-}
-
-/// What the recogniser says about one photo. Only put on screen once the right
-/// answer is saved.
-struct TrialGuessSection: View {
-    let photo: TrialPhoto
-    private let model = TrialModel.shared
-    @State private var isAsking = false
-    @State private var failed = false
-
-    var body: some View {
-        Section {
-            if let guess = photo.guess {
-                if guess.isSample { SampleBanner() }
-                ForEach(TrialField.allCases.filter { guess.facts[$0] != nil }) { field in
-                    if let fact = guess.facts[field] {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(LocalizedStringKey(field.title)).font(.footnote).foregroundStyle(.secondary)
-                            Text(TrialVocabulary.text(field, in: guess.values))
-                            Text(LocalizedStringKey(fact.confidence.title)).font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Why").font(.footnote).foregroundStyle(.secondary)
-                    Text(guess.evidence)
-                }
-            } else if isAsking {
-                ProgressView()
-            } else {
-                Button("Show the recogniser's answer") { ask() }
-                if failed { Text("No answer. Try again later.").foregroundStyle(.secondary) }
-            }
-        } header: { TrialHeader("Recogniser") }
-    }
-
-    private func ask() {
-        isAsking = true
-        failed = false
-        Task {
-            do { try await model.recognise(photo.id) } catch { failed = true }
-            isAsking = false
-        }
     }
 }
 
