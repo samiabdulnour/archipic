@@ -54,6 +54,26 @@ struct FirstPassScore: Equatable, Sendable {
     var counted: Int { found + missed + wronglyIncluded + rightlyLeftOut }
 }
 
+/// How well duplicates were found, judged by the person. It can't say how many
+/// were missed: that would take looking for them by hand.
+struct DuplicateScore: Equatable, Sendable {
+    var right = 0, wrong = 0, notJudged = 0
+    /// Of the right groups: was the suggested photo the one to keep?
+    var keptSuggestion = 0, keptAnother = 0
+
+    init(_ groups: [DuplicateGroup], _ kind: DuplicateGroup.Kind) {
+        for group in groups where group.kind == kind {
+            switch group.isRight {
+            case nil: notJudged += 1
+            case false?: wrong += 1
+            case true?:
+                right += 1
+                if group.keep == group.suggested { keptSuggestion += 1 } else { keptAnother += 1 }
+            }
+        }
+    }
+}
+
 /// How well a recogniser did, field by field.
 struct RecogniserScore: Equatable, Sendable {
     struct Field: Equatable, Sendable {

@@ -48,15 +48,28 @@ enum TrialScanner {
         return out
     }
 
+    struct Checked: Sendable {
+        /// nil when the photo was already checked in an earlier scan.
+        var photo: TrialPhoto?
+        /// For finding duplicates. nil when Vision couldn't measure it.
+        var trace: PhotoTrace?
+    }
+
     /// Check one photo. One that can't be loaded is kept as "Couldn't check".
-    static func check(_ asset: PHAsset) async -> TrialPhoto {
+    /// A photo that is already known is only measured for duplicates again.
+    static func check(_ asset: PHAsset, isKnown: Bool) async -> Checked {
         let image = await picture(asset, maxPixel: TrialVision.pixels)
         // The pool frees each picture right away, instead of after the whole scan.
-        let look = autoreleasepool {
-            image.map(TrialVision.look) ?? TrialVision.Look(firstPass: .failed, people: .unchecked)
+        return autoreleasepool {
+            var out = Checked()
+            if !isKnown {
+                let look = image.map(TrialVision.look) ?? TrialVision.Look(firstPass: .failed, people: .unchecked)
+                out.photo = TrialPhoto(id: asset.localIdentifier, takenAt: asset.creationDate,
+                                       firstPass: look.firstPass, people: look.people)
+            }
+            out.trace = image.flatMap { TrialVision.trace($0, of: asset) }
+            return out
         }
-        return TrialPhoto(id: asset.localIdentifier, takenAt: asset.creationDate,
-                          firstPass: look.firstPass, people: look.people)
     }
 
     static func asset(_ id: String) -> PHAsset? {

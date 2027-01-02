@@ -9,7 +9,7 @@ import Photos
 final class TrialModel {
     static let shared = TrialModel()
 
-    enum Phase: Equatable { case idle, starting, scanning(done: Int, total: Int) }
+    enum Phase: Equatable { case idle, starting, scanning(done: Int, total: Int), comparing }
 
     private(set) var data = TrialData()
     private(set) var phase = Phase.idle
@@ -105,10 +105,14 @@ final class TrialModel {
 
     func setInTestSet(_ id: String, _ on: Bool) { update(id) { $0.inTestSet = on } }
 
-    /// Adds the whole "Likely" group, except photos that may show a person.
-    /// Those only go in when chosen one by one.
+    /// Adds the whole "Likely" group, except photos that may show a person and
+    /// extra copies of one picture, so a copy doesn't count twice. Those only go in
+    /// when chosen one by one.
     func chooseAllLikely() {
-        for i in data.photos.indices where data.photos[i].group == .likely && data.photos[i].people == .none {
+        let copies = Set(duplicates.filter { $0.kind == .same && $0.isRight != false }
+            .flatMap { group in group.members.filter { $0 != group.keep } })
+        for i in data.photos.indices where data.photos[i].group == .likely && data.photos[i].people == .none
+            && !copies.contains(data.photos[i].id) {
             data.photos[i].inTestSet = true
         }
         save()
@@ -117,6 +121,16 @@ final class TrialModel {
     func clearTestSet() {
         for i in data.photos.indices { data.photos[i].inTestSet = false }
         save()
+    }
+
+    // MARK: Duplicates
+
+    var duplicates: [DuplicateGroup] { data.duplicates ?? [] }
+
+    func judge(_ id: UUID, _ change: (inout DuplicateGroup) -> Void) {
+        guard let i = data.duplicates?.firstIndex(where: { $0.id == id }) else { return }
+        change(&data.duplicates![i])
+        saveSoon()
     }
 
     // MARK: Scanning
@@ -156,16 +170,31 @@ final class TrialModel {
         // Photos checked before keep their corrections. Failed ones get another try.
         let known = Set(data.photos.filter { $0.firstPass.group != .unchecked }.map(\.id))
         var added = 0
+        var traces: [PhotoTrace] = []
         for (i, asset) in found.assets.enumerated() {
             phase = .scanning(done: i, total: found.assets.count)
-            if known.contains(asset.localIdentifier) { continue }
-            let checked = await Task.detached(priority: .userInitiated) { await TrialScanner.check(asset) }.value
+            let isKnown = known.contains(asset.localIdentifier)
+            let checked = await Task.detached(priority: .userInitiated) {
+                await TrialScanner.check(asset, isKnown: isKnown)
+            }.value
             // Cancel may have come while this photo was being checked.
             guard !Task.isCancelled else { return }
-            add(checked)
+            if let trace = checked.trace { traces.append(trace) }
+            guard let photo = checked.photo else { continue }
+            add(photo)
             added += 1
             if added % 25 == 0 { save() }
         }
+
+        // With everything measured, see what belongs together.
+        phase = .comparing
+        let (measured, before, scanned) = (traces, duplicates, Set(found.assets.map(\.localIdentifier)))
+        let groups = await Task.detached(priority: .userInitiated) {
+            DuplicateFinder.merge(before, with: DuplicateFinder.groups(measured), scanned: scanned)
+        }.value
+        guard !Task.isCancelled else { return }
+        data.duplicates = groups
+        data.notCompared = found.assets.count - traces.count
         data.photos.sort { ($0.takenAt ?? .distantPast) > ($1.takenAt ?? .distantPast) }
         phase = .idle
         save()

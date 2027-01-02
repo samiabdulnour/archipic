@@ -7,10 +7,11 @@ import UniformTypeIdentifiers
 /// scored. No pictures, no coordinates, no Photos identifiers. Sample answers
 /// are left out, so nobody can mistake them for results.
 enum TrialCSV {
-    static func text(_ photos: [TrialPhoto]) -> String {
+    static func text(_ photos: [TrialPhoto], duplicates: [DuplicateGroup] = []) -> String {
         let fields = TrialField.allCases.filter(\.isScored)
         var header = ["photo", "day taken", "first pass", "first pass confidence", "first pass label",
-                      "person in photo", "moved by you to", "first pass result", "in test set", "architecture"]
+                      "person in photo", "same picture group", "same picture judged", "same picture keep",
+                      "similar shots group", "similar shots judged", "similar shots keep", "moved by you to", "first pass result", "in test set", "architecture"]
         header += fields.map { "right \($0.title.lowercased())" }
         header.append("recogniser")
         for field in TrialField.allCases {
@@ -27,8 +28,9 @@ enum TrialCSV {
                        // Fixed format, so a comma-decimal language doesn't change it.
                        String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), photo.firstPass.confidence),
                        photo.firstPass.label ?? "",
-                       photo.people.rawValue,
-                       photo.movedTo?.rawValue ?? "",
+                       photo.people.rawValue]
+            for kind in [DuplicateGroup.Kind.same, .similar] { row += cells(photo.id, in: duplicates, kind) }
+            row += [photo.movedTo?.rawValue ?? "",
                        FirstPassScore.result(for: photo).rawValue,
                        photo.inTestSet ? "yes" : "no",
                        photo.answer?.architecture?.rawValue ?? ""]
@@ -50,6 +52,17 @@ enum TrialCSV {
         return rows.map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
     }
 
+    /// The number of the photo's group, whether the group is right, and whether
+    /// this is the one to keep ("phone", "you" or both).
+    private static func cells(_ id: String, in groups: [DuplicateGroup], _ kind: DuplicateGroup.Kind) -> [String] {
+        let all = groups.filter { $0.kind == kind }
+        guard let n = all.firstIndex(where: { $0.members.contains(id) }) else { return ["", "", ""] }
+        let group = all[n]
+        let keep = [group.suggested == id ? "phone" : nil,
+                    group.isRight == true && group.keep == id ? "you" : nil].compactMap { $0 }
+        return [String(n + 1), group.isRight.map { $0 ? "right" : "wrong" } ?? "", keep.joined(separator: " + ")]
+    }
+
     /// Quotes a cell so commas and line breaks inside it stay inside it. A cell
     /// starting with = + - @ would run as a formula in Excel, so those get a '.
     static func cell(_ value: String) -> String {
@@ -63,10 +76,11 @@ enum TrialCSV {
 /// Lets the share sheet make the file at the moment it is shared.
 struct TrialCSVFile: Transferable {
     let photos: [TrialPhoto]
+    let duplicates: [DuplicateGroup]
     static var transferRepresentation: some TransferRepresentation {
         // The mark at the start tells Excel the accents are UTF-8.
         DataRepresentation(exportedContentType: .commaSeparatedText) { file in
-            Data(("\u{FEFF}" + TrialCSV.text(file.photos)).utf8)
+            Data(("\u{FEFF}" + TrialCSV.text(file.photos, duplicates: file.duplicates)).utf8)
         }
         .suggestedFileName("Archipic Pro trial.csv")
     }

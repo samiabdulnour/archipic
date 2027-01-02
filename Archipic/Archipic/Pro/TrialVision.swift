@@ -76,7 +76,7 @@ enum TrialVision {
     }
 
     /// True if Vision managed to answer.
-    private static func run(_ request: VNRequest, on cg: CGImage, _ turned: CGImagePropertyOrientation) -> Bool {
+    static func run(_ request: VNRequest, on cg: CGImage, _ turned: CGImagePropertyOrientation) -> Bool {
         do {
             try VNImageRequestHandler(cgImage: cg, orientation: turned).perform([request])
             return request.results != nil
@@ -90,7 +90,7 @@ extension TrialPhoto.FirstPass {
     static let failed = TrialPhoto.FirstPass(group: .unchecked, confidence: 0, label: nil)
 }
 
-private extension CGImagePropertyOrientation {
+extension CGImagePropertyOrientation {
     /// UIKit and Vision number the eight ways a picture can be turned differently.
     init(_ o: UIImage.Orientation) {
         switch o {

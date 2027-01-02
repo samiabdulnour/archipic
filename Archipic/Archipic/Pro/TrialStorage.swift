@@ -8,6 +8,10 @@ struct TrialData: Codable, Equatable, Sendable {
     var sendLocation = false
     /// Where labelling stopped, to carry on from there.
     var labelling: String?
+    /// Groups of copies and similar shots.
+    var duplicates: [DuplicateGroup]?
+    /// Photos of the last scan that Vision couldn't compare with others.
+    var notCompared: Int?
 }
 
 /// Reads and writes the trial's one JSON file. It sits in the app's own

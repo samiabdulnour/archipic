@@ -23,7 +23,7 @@ enum TrialCompare {
     }
 
     private static func years(_ texts: [String]) -> Set<String> {
-        Set(texts.flatMap { $0.matches(of: /\b\d{4}\b/).map { String($0.output) } })
+        Set(texts.flatMap { $0.matches(of: #/\b\d{4}\b/#).map { String($0.output) } })
     }
 
     /// Words that many buildings share. Having only these in common means nothing:

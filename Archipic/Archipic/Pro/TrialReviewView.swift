@@ -56,7 +56,7 @@ struct TrialReviewView: View {
                     Spacer()
                     Button("Clear") { model.clearTestSet() }.disabled(model.testSet.isEmpty)
                 }
-                Text("\"Choose all likely\" leaves out photos that may show a person.")
+                Text("\"Choose all likely\" leaves out photos that may show a person, and extra copies of one picture.")
                     .font(.caption).foregroundStyle(Palette.ink3)
             }
         }

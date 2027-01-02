@@ -8,9 +8,11 @@ struct TrialResultsView: View {
     var body: some View {
         Form {
             firstPassSection
+            duplicateSection("Same picture", .same)
+            duplicateSection("Similar shots", .similar)
             recogniserSection
             Section {
-                ShareLink(item: TrialCSVFile(photos: model.photos), preview: SharePreview("Archipic Pro trial.csv")) {
+                ShareLink(item: TrialCSVFile(photos: model.photos, duplicates: model.duplicates), preview: SharePreview("Archipic Pro trial.csv")) {
                     Text("Share as a table (CSV)")
                 }
                 .disabled(model.photos.isEmpty)
@@ -37,6 +39,21 @@ struct TrialResultsView: View {
             } else {
                 Text("Only photos you have checked count. Use \"The rest is right\" in step 1 once the groups are correct.")
             }
+        }
+    }
+
+    private func duplicateSection(_ title: LocalizedStringKey, _ kind: DuplicateGroup.Kind) -> some View {
+        let score = DuplicateScore(model.duplicates, kind)
+        return Section {
+            CountRow("Groups that are right", score.right)
+            CountRow("Groups that are wrong", score.wrong)
+            CountRow("Not judged by you yet", score.notJudged)
+            if score.right > 0 {
+                CountRow("You keep the suggested photo", score.keptSuggestion)
+                CountRow("You keep another one", score.keptAnother)
+            }
+        } header: { TrialHeader(title) } footer: {
+            if kind == .similar { Text("Duplicates the phone didn't find aren't counted here.") }
         }
     }
 

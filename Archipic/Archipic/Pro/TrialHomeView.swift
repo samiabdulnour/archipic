@@ -95,6 +95,9 @@ struct TrialHomeView: View {
                 Text("\(done) of \(total)").monospacedDigit()
             }
             Button("Cancel") { model.cancelScan() }
+        case .comparing:
+            HStack { ProgressView(); Text("Comparing photos…").padding(.leading, 8) }
+            Button("Cancel") { model.cancelScan() }
         }
     }
 
@@ -104,10 +107,12 @@ struct TrialHomeView: View {
         Section {
             NavigationLink { TrialReviewView() } label: { Text("1. Check the scan") }
                 .disabled(model.photos.isEmpty)
-            NavigationLink { TrialLabelView() } label: { Text("2. Give the right answers") }
+            NavigationLink { TrialDuplicatesView() } label: { Text("2. Duplicates") }
+                .disabled(model.photos.isEmpty)
+            NavigationLink { TrialLabelView() } label: { Text("3. Give the right answers") }
                 .disabled(model.testSet.isEmpty)
-            NavigationLink { TrialRecogniserView() } label: { Text("3. Recogniser") }
-            NavigationLink { TrialResultsView() } label: { Text("4. Results") }
+            NavigationLink { TrialRecogniserView() } label: { Text("4. Recogniser") }
+            NavigationLink { TrialResultsView() } label: { Text("5. Results") }
         } header: { TrialHeader("Steps") }
     }
 
@@ -116,6 +121,7 @@ struct TrialHomeView: View {
             CountRow("Likely architecture", model.photos.count { $0.group == .likely })
             CountRow("Probably not", model.photos.count { $0.group == .unlikely })
             CountRow("Couldn't check", model.photos.count { $0.group == .unchecked })
+            CountRow("Groups of duplicates", model.duplicates.count)
             CountRow("In the test set", model.testSet.count)
             CountRow("With a right answer", model.labelled.count)
         } header: { TrialHeader("So far") }
