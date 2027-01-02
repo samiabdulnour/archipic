@@ -210,3 +210,64 @@ struct CompactTile<Art: View>: View {
         .buttonStyle(.plain)
     }
 }
+
+// MARK: - Tag glyph
+
+/// A tag's icon: an SF Symbol, or a small drawing where Apple has no symbol for
+/// it (there is none for a bridge or a tunnel).
+struct TagGlyph: View {
+    static let bridge = "drawn.bridge"
+    static let tunnel = "drawn.tunnel"
+    static let drawn: Set<String> = [bridge, tunnel]
+
+    let name: String
+    let size: CGFloat
+
+    var body: some View {
+        if name == Self.bridge {
+            BridgeShape().fill(style: FillStyle(eoFill: true)).frame(width: size * 1.25, height: size * 0.75)
+        } else if name == Self.tunnel {
+            TunnelShape().fill(style: FillStyle(eoFill: true)).frame(width: size * 1.05, height: size * 0.9)
+        } else {
+            Image(systemName: name).font(.system(size: size, weight: .regular))
+        }
+    }
+}
+
+/// A deck on two round arches. The arches are cut out of a solid block.
+private struct BridgeShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.addRect(r)
+        let pier = r.width * 0.1
+        let span = (r.width - pier * 3) / 2
+        for i in 0..<2 {
+            let x = r.minX + pier + CGFloat(i) * (span + pier)
+            p.addPath(archPath(x: x, width: span, top: r.minY + r.height * 0.28, bottom: r.maxY))
+        }
+        return p
+    }
+}
+
+/// A tunnel mouth: one arch cut out of a larger one.
+private struct TunnelShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = archPath(x: r.minX, width: r.width, top: r.minY, bottom: r.maxY)
+        let wall = r.width * 0.2
+        p.addPath(archPath(x: r.minX + wall, width: r.width - wall * 2, top: r.minY + wall, bottom: r.maxY))
+        return p
+    }
+}
+
+/// An upright arch: straight sides under a half circle.
+private func archPath(x: CGFloat, width: CGFloat, top: CGFloat, bottom: CGFloat) -> Path {
+    let radius = width / 2
+    var p = Path()
+    p.move(to: CGPoint(x: x, y: bottom))
+    p.addLine(to: CGPoint(x: x, y: top + radius))
+    p.addArc(center: CGPoint(x: x + radius, y: top + radius), radius: radius,
+             startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+    p.addLine(to: CGPoint(x: x + width, y: bottom))
+    p.closeSubpath()
+    return p
+}

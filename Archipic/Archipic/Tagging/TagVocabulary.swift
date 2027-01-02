@@ -22,10 +22,10 @@ enum TagVocab {
         TagOption("graphic",  "Graphic",  "Flat: artwork, book, drawing…", symbol: "doc.richtext"),
     ]
 
-    // Building → Typology (10)
+    // Building → Typology (11: two rows of five, then Other)
     static let typology: [String] = [
         "Residential", "Office", "Public", "Commercial", "Civic",
-        "Hospitality", "Heritage", "Industrial", "Landscape", "Other",
+        "Hospitality", "Heritage", "Industrial", "Landscape", "Infrastructure", "Other",
     ]
 
     // Building → Concept (10, multi)
@@ -57,9 +57,14 @@ enum TagVocab {
         TagOption("service", "Service"), TagOption("stairs", "Stairs"),
         TagOption("atrium", "Atrium"), TagOption("lounge", "Lounge"),
         TagOption("window", "Window"), TagOption("counter", "Counter"),
+        // Infrastructure has kinds of structure instead of rooms. They share the
+        // `room` field, so no photo's stored data has to change shape.
+        TagOption("bridge", "Bridge"), TagOption("tunnel", "Tunnel"),
+        TagOption("station", "Station"), TagOption("dam", "Dam"),
         TagOption("other", "Other"),
     ]
-    // Exactly 10 rooms per typology (9 + Other) so they fill two rows of five.
+    // Exactly 10 rooms per typology (9 + Other) so they fill two rows of five;
+    // Infrastructure has 5, one row.
     static let roomsByTypology: [String: [String]] = [
         "Residential": ["outdoor", "living", "bedroom", "kitchen", "bathroom", "dining", "hall", "stairs", "storage", "other"],
         "Office":      ["outdoor", "lobby", "workspace", "meeting", "atrium", "lounge", "kitchen", "bathroom", "stairs", "other"],
@@ -70,8 +75,19 @@ enum TagVocab {
         "Heritage":    ["outdoor", "hall", "living", "bedroom", "library", "chapel", "kitchen", "atrium", "stairs", "other"],
         "Industrial":  ["outdoor", "workspace", "service", "storage", "mechanical", "lab", "counter", "bathroom", "stairs", "other"],
         "Other":       ["outdoor", "lobby", "hall", "workspace", "kitchen", "bathroom", "service", "storage", "stairs", "other"],
+        "Infrastructure": ["bridge", "tunnel", "station", "dam", "other"],
         // Landscape intentionally omitted — outdoor by definition.
     ]
+    /// What the second tap is called: Infrastructure lists structures, not rooms.
+    static func roomTitle(for typology: String) -> String {
+        typology == "Infrastructure" ? "Kind" : "Room"
+    }
+    /// Set the typology. Moving into or out of Infrastructure also clears the
+    /// second tap, so a house can't keep a hidden "bridge" that search would find.
+    static func setTypology(_ new: String?, in t: inout HumanTags) {
+        if (t.typology == "Infrastructure") != (new == "Infrastructure") { t.room = nil }
+        t.typology = new
+    }
     static func roomsFor(_ typology: String) -> [TagOption] {
         (roomsByTypology[typology] ?? []).compactMap { id in rooms.first { $0.id == id } }
     }
@@ -138,7 +154,7 @@ enum TagVocab {
             raw = ["Residential": "house", "Office": "building", "Public": "building.columns",
                    "Commercial": "storefront", "Civic": "flag", "Hospitality": "bed.double",
                    "Heritage": "building.columns.fill", "Industrial": "gearshape.2",
-                   "Landscape": "tree", "Other": "ellipsis"][id] ?? "building.2"
+                   "Landscape": "tree", "Infrastructure": "road.lanes", "Other": "ellipsis"][id] ?? "building.2"
         case "concept":
             raw = ["form": "cube", "space": "square.dashed", "light": "sun.max", "materiality": "square.grid.3x3",
                    "structure": "square.stack.3d.up", "context": "map", "circulation": "figure.walk",
@@ -178,7 +194,9 @@ enum TagVocab {
         "shop": "cart", "showroom": "bag", "bar": "wineglass", "spa": "drop", "lab": "testtube.2",
         "mechanical": "gearshape.2", "chapel": "cross", "storage": "archivebox", "service": "wrench.and.screwdriver",
         "stairs": "stairs", "atrium": "building.columns", "lounge": "sofa", "window": "rectangle.split.2x2",
-        "counter": "rectangle.split.3x1", "other": "ellipsis",
+        "counter": "rectangle.split.3x1",
+        "bridge": TagGlyph.bridge, "tunnel": TagGlyph.tunnel, "station": "tram", "dam": "water.waves",
+        "other": "ellipsis",
     ]
 
     static let elementSubSymbols: [String: String] = [
@@ -208,7 +226,8 @@ enum TagVocab {
 
     /// Returns `name` if the SF Symbol exists, else a neutral fallback.
     static func safe(_ name: String) -> String {
-        UIImage(systemName: name) != nil ? name : "square.dashed"
+        if TagGlyph.drawn.contains(name) { return name }   // our own art, not an SF Symbol
+        return UIImage(systemName: name) != nil ? name : "square.dashed"
     }
 
     /// Per-graphic-kind detail fields (key, placeholder) — matches the web
@@ -242,6 +261,7 @@ extension TagVocab {
 
         enum Kind: Hashable {
             case typology(String)
+            case infrastructure(id: String)
             case concept(id: String)
             case element(category: String, item: String)
             case material(String)
@@ -253,10 +273,14 @@ extension TagVocab {
 
     /// Every searchable term. Rooms are intentionally omitted — they only make
     /// sense once a typology is chosen, so they surface in that flow instead.
+    /// Infrastructure's kinds are included: a bridge belongs to no other typology.
     static let searchIndex: [Hit] = {
         var hits: [Hit] = []
         for t in typology {
             hits.append(Hit(label: t, context: "Building · Typology", symbol: symbol("typology", t), kind: .typology(t)))
+        }
+        for k in roomsFor("Infrastructure") where k.id != "other" {
+            hits.append(Hit(label: k.label, context: "Building · Infrastructure", symbol: symbol("room", k.id), kind: .infrastructure(id: k.id)))
         }
         for c in concepts {
             hits.append(Hit(label: c.label, context: "Building · Concept", symbol: symbol("concept", c.id), kind: .concept(id: c.id)))
@@ -306,7 +330,8 @@ extension TagVocab {
     /// Apply a hit's canonical value(s) to the tags, choosing the Kind for it.
     static func apply(_ hit: Hit, to t: inout HumanTags) {
         switch hit.kind {
-        case .typology(let v):        t.type = "building"; t.typology = v
+        case .typology(let v):        t.type = "building"; setTypology(v, in: &t)
+        case .infrastructure(let id): t.type = "building"; setTypology("Infrastructure", in: &t); t.room = id
         case .concept(let id):        t.type = "building"; if !t.concepts.contains(id) { t.concepts.append(id) }
         case .element(let cat, let i): t.type = "element"; t.elementCategory = cat; t.element = i
         case .material(let m):        if !t.materials.contains(m) { t.materials.append(m) }
