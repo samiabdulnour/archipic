@@ -27,9 +27,11 @@ Bundle ID: `com.samiabdulnour.archive` · Team: `N6QDF49V2G`
    doesn't know about. (New keys inside the `humanTagsData` JSON blob need
    **no** deploy — that field already exists in Production.)
 
-   > **The next release after 1.5 needs this deploy.** `Photo` gained
+   > **1.6 needs this deploy.** `Photo` gained
    > `assetCloudID`, which CloudKit stores as **`CD_assetCloudID`** on the
-   > `CD_Photo` record type. Deploy it to Production **before** you submit.
+   > `CD_Photo` record type. Deploy it to Production **before** you
+   > submit, and before installing 1.6 from TestFlight: TestFlight builds use
+   > the Production schema, builds run from Xcode use Development.
    > If it's missing, devices running the new version can't upload their
    > changes: sync stalls on every updated device until the deploy is done.
    > Nothing is lost, but nothing new syncs either.
@@ -39,8 +41,9 @@ Bundle ID: `com.samiabdulnour.archive` · Team: `N6QDF49V2G`
    > and at least one camera shot, wait a minute for it to sync, then check
    > CloudKit Console → Schema → Record Types → `CD_Photo` lists
    > `CD_assetCloudID` (type String). The Deploy Schema Changes dialog should
-   > list only that one new field. Deploying early is safe: older app versions
-   > ignore it.
+   > list only that one new field. Deploying early is safe for older app
+   > versions, which ignore it, but it can't be undone: a field deployed to
+   > Production can't be removed. So deploy after the iPhone test, not before.
 
 3. **Archive (Release build).** In Xcode:
    - Set the run destination to **Any iOS Device (arm64)**.
@@ -64,7 +67,7 @@ Bundle ID: `com.samiabdulnour.archive` · Team: `N6QDF49V2G`
    language** (en-US, en-GB, en-AU, cs). Then check and upload:
    ```bash
    python3 tools/check-listing.py
-   tools/fastlane.sh metadata version:1.5     # the MARKETING_VERSION
+   tools/fastlane.sh metadata version:1.6     # the MARKETING_VERSION
    ```
    This creates the version in App Store Connect if needed and uploads name,
    subtitle, keywords, description, What's New, promotional text, categories

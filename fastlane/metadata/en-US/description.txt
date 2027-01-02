@@ -3,11 +3,11 @@ Archipic is a private photo journal for architects and architecture students, on
 Photograph the architecture you notice: a façade on a walk, a joint at an exhibition, a plan in a book, a model on a desk. Tap twice to say what it shows, and it joins an archive you can search by type, date, project or place.
 
 CAPTURE
-Archipic has its own camera, with a grid, a level, aspect-ratio guides, tap-to-focus and exposure, pinch zoom and film-inspired colour looks. It records video as well as stills. The Action Button, Siri or a Shortcut can open it directly, and a Shortcut can file every shot into a named project.
+Archipic has its own camera, with a grid, a level, aspect-ratio guides, tap-to-focus and exposure, pinch zoom and film-inspired colour looks. It records video as well as stills. A shot that went wrong can be deleted on the spot, from Photos too. The Action Button, Siri or a Shortcut can open it directly, and a Shortcut can file every shot into a named project.
 
 TAGS, NOT TYPING
 Each photo is filed with a small, fixed vocabulary, chosen with buttons instead of a keyboard:
-- Building: typology (residential, office, public, commercial, civic, hospitality, heritage, industrial, landscape), room and concepts.
+- Building: typology (residential, office, public, commercial, civic, hospitality, heritage, industrial, landscape, infrastructure), room and concepts. Infrastructure covers bridges, tunnels, stations and dams.
 - Element: structure, openings, envelope, finishes and details, with materials and colours.
 - Graphic: artwork, book, drawing, plan, render, model or web page.
 Optional fields hold the author and year, a note, the place, keywords, a rating and a project. You switch on only the ones you use. If you can't remember where a tag lives, type its name and Archipic takes you to it. Photograph a book page or a wall label and the app suggests the title, author and year, read on the phone itself.

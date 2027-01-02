@@ -1,11 +1,27 @@
-BOARDS CARRY A SMALL MARK
-Exported Boards now carry a small archipic.app mark on their footer line, set like the captions. A switch in the Board composer turns it off.
+A FASTER CAMERA
+The camera stays ready while you tag, so the next shot doesn't wait for it to start again. Tap to focus, and it returns to automatic when the scene changes. On iOS 18 or later, the volume buttons and Camera Control take the photo.
 
-BOARDS FILL THE PAGE
-A Board of only a few photos used to sit at the top of the sheet. The photos now grow to fill it, on posters and on feed images alike, and feed images export at exactly 1080 × 1350 and 1080 × 1920 pixels.
+DELETE A SHOT ON THE SPOT
+A bin button on the tag sheet, and on the message after saving, deletes the photo or video you have just taken. It goes from Archipic and from your Photos library, and iOS asks you first.
 
-COMPLETE POSTER FOOTERS
-The third line of the B1 and A2 poster footer, the plate sequence, was being cut off. It now prints.
+BRIDGES, TUNNELS, STATIONS AND DAMS
+Building has a new typology, Infrastructure. Choose it, then the kind of structure.
 
-RATE AND SHARE
-Two new rows in Settings: one opens the App Store review page, the other sends a colleague a link to Archipic.
+STRAIGHT VERTICALS IN LANDSCAPE
+Perspective correction now works with the phone held sideways. It resets when you leave the app, so the next visit starts without it.
+
+SHARE AT FULL SIZE
+Shared photos keep their original size. With a colour look they go out at up to 4096 pixels. You can share any number at once, videos included, and cancel along the way.
+
+PHOTOS ON EVERY DEVICE
+Photos and videos kept in your Photos library now show on your other devices too, once iCloud Photos has brought them there. Open this version once on each device. Settings lists any that are missing and helps you link them again.
+
+ICLOUD STATUS
+Settings shows when your archive last synced, and the reason if it could not.
+
+ALSO FIXED
+- Search ignores accents, so "plzen" finds Plzeň.
+- Deleting a photo in Reference asks first.
+- The Home Screen widget opens the camera again.
+- A tap near the edge of a photo no longer opens the one beside it.
+- A damaged archive file no longer stops the app from opening. The file is set aside, not deleted. If you use iCloud, your archive is downloaded again.

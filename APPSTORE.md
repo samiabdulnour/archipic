@@ -99,6 +99,20 @@ capturing a photo (location is stored on the photo to enable the Map view).
 The text for the *next* version goes in `fastlane/metadata/*/release_notes.txt`.
 After a release, copy it here under its version number.
 
+### 1.5 (13 October 2026)
+
+BOARDS CARRY A SMALL MARK
+Exported Boards now carry a small archipic.app mark on their footer line, set like the captions. A switch in the Board composer turns it off.
+
+BOARDS FILL THE PAGE
+A Board of only a few photos used to sit at the top of the sheet. The photos now grow to fill it, on posters and on feed images alike, and feed images export at exactly 1080 × 1350 and 1080 × 1920 pixels.
+
+COMPLETE POSTER FOOTERS
+The third line of the B1 and A2 poster footer, the plate sequence, was being cut off. It now prints.
+
+RATE AND SHARE
+Two new rows in Settings: one opens the App Store review page, the other sends a colleague a link to Archipic.
+
 ### 1.4 (28 September 2026)
 
 Archipic comes to iPad, opens up to the rest of your apps, and gets quicker to
