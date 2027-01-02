@@ -82,6 +82,7 @@ private struct DuplicateCard: View {
             if id == group.keep { Label("Keep", systemImage: "checkmark.circle.fill").foregroundStyle(Palette.coral) }
             if let taken = model.photo(id)?.takenAt {
                 Text(taken.formatted(date: .abbreviated, time: .standard)).foregroundStyle(Palette.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: min(side, 220), alignment: .leading)
             }
         }

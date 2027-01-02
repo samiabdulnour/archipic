@@ -82,7 +82,7 @@ struct TrialAnswerView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(LocalizedStringKey(field.title)).font(.footnote).foregroundStyle(.secondary)
                 Spacer()
-                status(decision, hasSuggestion: canAccept)
+                status(decision, fact, canAccept: canAccept)
             }
             Text(text.isEmpty ? "–" : text)
                 .foregroundStyle(decision == nil ? Palette.ink2 : Palette.ink)
@@ -107,6 +107,8 @@ struct TrialAnswerView: View {
             .padding(.top, 2)
         }
         .padding(.vertical, 2)
+        // Otherwise the line starts under the first label with an icon.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
     @ViewBuilder private func buttons(_ field: TrialField, _ fact: TrialFact?, _ decision: TrialConfirmed?,
@@ -117,13 +119,16 @@ struct TrialAnswerView: View {
         if decision != nil { Button("Undo") { model.undo(id, field) } }
     }
 
-    @ViewBuilder private func status(_ decision: TrialConfirmed?, hasSuggestion: Bool) -> some View {
+    @ViewBuilder private func status(_ decision: TrialConfirmed?, _ fact: TrialFact?, canAccept: Bool) -> some View {
         switch decision?.how {
         case .accepted: Label("Accepted", systemImage: "checkmark").font(.footnote).foregroundStyle(Palette.ink)
         case .edited: Label("Edited by you", systemImage: "pencil").font(.footnote).foregroundStyle(Palette.ink)
         case .cleared: Label("Cleared", systemImage: "xmark").font(.footnote).foregroundStyle(Palette.ink)
         case nil:
-            Text(hasSuggestion ? "Suggestion" : "No suggestion").font(.footnote).foregroundStyle(Palette.ink3)
+            // A room can stop fitting once the typology is cleared or changed.
+            let misfit = !canAccept && fact?.value.isEmpty == false && fact?.confidence != .unknown
+            Text(misfit ? "Doesn't fit your other tags" : canAccept ? "Suggestion" : "No suggestion")
+                .font(.footnote).foregroundStyle(Palette.ink3)
         }
     }
 }

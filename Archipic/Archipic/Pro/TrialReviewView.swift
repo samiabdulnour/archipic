@@ -26,10 +26,11 @@ struct TrialReviewView: View {
         .background(Palette.paper.ignoresSafeArea())
         .navigationTitle("Check the scan")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("There may be a person in this photo. Add it anyway?",
-                            isPresented: Binding(get: { askAbout != nil }, set: { if !$0 { askAbout = nil } }),
-                            titleVisibility: .visible, presenting: askAbout) { photo in
-            Button("Add to the test set") { model.setInTestSet(photo.id, true) }
+        .alert("There may be a person in this photo. Add it anyway?",
+               isPresented: Binding(get: { askAbout != nil }, set: { if !$0 { askAbout = nil } }),
+               presenting: askAbout) { photo in
+            Button("Add") { model.setInTestSet(photo.id, true) }
+            Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("A recogniser connected later would get to see this photo.")
         }

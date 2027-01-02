@@ -60,6 +60,15 @@ private struct TrialLabelForm: View {
 
     private var isSaved: Bool { photo.answer == answer }
 
+    /// The answer, kept as a draft in the same step as every change. (`onChange`
+    /// can skip one when letters come in very fast, and then the last is lost.)
+    private var kept: Binding<TrialAnswer> {
+        Binding(get: { answer }, set: { new in
+            answer = new
+            model.saveDraft(photo.id, new == photo.answer ? nil : new)
+        })
+    }
+
     var body: some View {
         Form {
             Section {
@@ -82,18 +91,18 @@ private struct TrialLabelForm: View {
                 }
                 .padding(.vertical, 4)
                 if answer.architecture == .yes {
-                    TrialFieldEditor(field: .type, answer: $answer)
+                    TrialFieldEditor(field: .type, answer: kept)
                     ForEach(TrialField.required(for: answer.values.first(.type))) { field in
                         // The parts of a category only make sense once there is a category.
                         if field != .element || answer.values.first(.elementCategory) != nil {
-                            TrialFieldEditor(field: field, answer: $answer)
+                            TrialFieldEditor(field: field, answer: kept)
                         }
                     }
                     DisclosureGroup(isExpanded: $showsMore) {
                         ForEach(TrialField.optional(for: answer.values.first(.type))) { field in
                             // Rooms depend on the typology, and some have none.
                             if !field.isFixed || !TrialVocabulary.options(for: field, given: answer.values).isEmpty {
-                                TrialFieldEditor(field: field, answer: $answer)
+                                TrialFieldEditor(field: field, answer: kept)
                             }
                         }
                     } label: { Text("Add more") }
@@ -127,11 +136,10 @@ private struct TrialLabelForm: View {
             .background(Palette.paper)
             .overlay(alignment: .top) { Palette.hairline.frame(height: 0.5) }
         }
-        .onChange(of: answer) { _, now in if now != photo.answer { model.saveDraft(photo.id, now) } }
     }
 
     private func architectureChip(_ label: String, _ value: TrialAnswer.Architecture) -> some View {
-        TrialChip(label: label, selected: answer.architecture == value) { answer.architecture = value }
+        TrialChip(label: label, selected: answer.architecture == value) { kept.wrappedValue.architecture = value }
     }
 }
 #endif

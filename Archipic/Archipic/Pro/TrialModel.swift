@@ -146,8 +146,9 @@ final class TrialModel {
     func cancelScan() {
         guard phase != .idle else { return }
         scanTask?.cancel()
-        if case .scanning(let done, _) = phase { scanNote = "Stopped after \(done) photos. What was checked is kept." }
+        scanNote = "Stopped. What was checked so far is kept. Duplicates are only found in a full scan."
         phase = .idle
+        sortPhotos()
         save()
     }
 
@@ -195,10 +196,14 @@ final class TrialModel {
         guard !Task.isCancelled else { return }
         data.duplicates = groups
         data.notCompared = found.assets.count - traces.count
-        data.photos.sort { ($0.takenAt ?? .distantPast) > ($1.takenAt ?? .distantPast) }
+        sortPhotos()
         phase = .idle
         save()
-        scanNote = "Checked \(added) new photos, skipped \(found.screenshots) screenshots."
+        scanNote = "New photos checked: \(added). Screenshots skipped: \(found.screenshots)."
+    }
+
+    private func sortPhotos() {
+        data.photos.sort { ($0.takenAt ?? .distantPast) > ($1.takenAt ?? .distantPast) }
     }
 
     private func add(_ photo: TrialPhoto) {
@@ -213,7 +218,7 @@ final class TrialModel {
 
     // MARK: Labelling
 
-    func saveDraft(_ id: String, _ draft: TrialAnswer) { update(id) { $0.draft = draft } }
+    func saveDraft(_ id: String, _ draft: TrialAnswer?) { update(id) { $0.draft = draft } }
 
     func saveAnswer(_ id: String, _ answer: TrialAnswer) {
         update(id) { photo in

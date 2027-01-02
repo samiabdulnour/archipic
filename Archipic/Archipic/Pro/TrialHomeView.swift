@@ -45,8 +45,9 @@ struct TrialHomeView: View {
         .onChange(of: scenePhase) { _, now in
             if now == .active { model.refreshAccess() } else { model.save() }
         }
-        .confirmationDialog("Delete all trial data?", isPresented: $isDeleting, titleVisibility: .visible) {
-            Button("Delete all trial data", role: .destructive) { model.deleteAll() }
+        .alert("Delete all trial data?", isPresented: $isDeleting) {
+            Button("Delete", role: .destructive) { model.deleteAll() }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("Your corrections, labels and scores will be gone. This can't be undone.")
         }
@@ -78,7 +79,9 @@ struct TrialHomeView: View {
                     Text("Archipic only sees the photos you picked. To scan more, allow all photos in Settings.")
                 }
                 if let note = model.scanNote { Text(note) }
-                Text("Keep the trial open while it scans. Photos that are only in iCloud are fetched by Apple Photos first, which can be slow.")
+                if model.access != .denied && model.access != .restricted {
+                    Text("Keep the trial open while it scans. Photos that are only in iCloud are fetched by Apple Photos first, which can be slow.")
+                }
             }
         }
     }

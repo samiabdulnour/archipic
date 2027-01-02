@@ -72,7 +72,7 @@ struct CountRow: View {
     }
 }
 
-/// A choice button that grows with the text size instead of cutting words off.
+/// A choice button that grows with the text size.
 struct TrialChip: View {
     let label: String
     let selected: Bool
@@ -81,7 +81,8 @@ struct TrialChip: View {
     var body: some View {
         Button(action: action) {
             Text(label).font(.subheadline)
-                .multilineTextAlignment(.center)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)        // a little smaller beats a broken word
                 .padding(.horizontal, 8).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected ? Palette.coral.opacity(0.16) : Palette.tile)
