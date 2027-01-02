@@ -5,11 +5,11 @@ Vyfoťte architekturu, která vás zaujme: fasádu cestou po městě, spoj na v�
 Aplikace je zatím v angličtině.
 
 FOCENÍ
-Archipic má vlastní fotoaparát s mřížkou, vodováhou, vodítky pro poměr stran, ostřením a expozicí na klepnutí, zoomem dvěma prsty a barevnými vzhledy inspirovanými filmem. Kromě fotografií natáčí i video. Fotoaparát otevřete přímo tlačítkem Akce, přes Siri nebo zkratkou. Zkratka umí každý snímek rovnou uložit do zvoleného projektu.
+Archipic má vlastní fotoaparát s mřížkou, vodováhou, vodítky pro poměr stran, ostřením a expozicí na klepnutí, zoomem dvěma prsty a barevnými vzhledy inspirovanými filmem. Kromě fotografií natáčí i video. Nepovedený snímek smažete hned po vyfocení, i z knihovny Fotek. Fotoaparát otevřete přímo tlačítkem Akce, přes Siri nebo zkratkou. Zkratka umí každý snímek rovnou uložit do zvoleného projektu.
 
 ŠTÍTKY MÍSTO PSANÍ
 Fotografie třídíte malým, pevně daným slovníkem. Vybíráte tlačítky, klávesnici nepotřebujete:
-- Building (stavba): typologie, například bydlení, kanceláře, veřejné a občanské stavby nebo památky, dále místnost a koncept.
+- Building (stavba): typologie, například bydlení, kanceláře, veřejné a občanské stavby, památky nebo infrastruktura (mosty, tunely, stanice a přehrady), dále místnost a koncept.
 - Element (prvek): konstrukce, otvory, obálka, povrchy a detaily, k tomu materiály a barvy.
 - Graphic (grafika): umělecké dílo, kniha, výkres, půdorys, vizualizace, model nebo web.
 Volitelná pole nabízejí autora a rok, poznámku, místo, klíčová slova, hodnocení a projekt. Zapnete si jen ta, která používáte. Když nevíte, kam štítek patří, napíšete jeho název a Archipic vás k němu přenese. Vyfotíte-li stránku knihy nebo popisek na výstavě, aplikace přímo v telefonu přečte a nabídne název, autora a rok.

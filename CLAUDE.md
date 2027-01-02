@@ -179,6 +179,9 @@ exported as PDF.
   on-device title/author/year suggestions from a book page or wall label,
   tags exported as IPTC/XMP metadata, and Boards as square, portrait and
   story images.
+- **1.5** (13 October 2026) — Boards that fill the sheet, exact sizes for feed
+  images, a small archipic.app mark with a switch, the full poster footer, and
+  rows in Settings to rate the app or send a colleague a link.
 
 ---
 

@@ -1,11 +1,27 @@
-BOARDY NESOU MALOU ZNAČKU
-Exportované boardy mají v zápatí malou značku archipic.app, vysázenou stejně jako popisky. Vypnete ji přepínačem v editoru boardu.
+RYCHLEJŠÍ FOTOAPARÁT
+Fotoaparát zůstává připravený, i když právě vybíráte štítky, takže další snímek nečeká na jeho spuštění. Zaostříte klepnutím, a jakmile se scéna změní, ostření se vrátí k automatice. V iOS 18 a novějším fotíte i tlačítky hlasitosti nebo ovladačem fotoaparátu.
 
-BOARDY VYPLNÍ LIST
-Board s několika fotografiemi dosud zabral jen horní část listu. Fotografie se teď zvětší a list vyplní, na plakátech i na obrázcích pro sociální sítě. Obrázky se navíc exportují přesně v rozměrech 1080 × 1350 a 1080 × 1920 pixelů.
+SMAZÁNÍ SNÍMKU HNED PO VYFOCENÍ
+Nepovedenou fotografii nebo video smažete tlačítkem koše při výběru štítků nebo ve zprávě o uložení. Snímek zmizí z Archipicu i z knihovny Fotek a iOS se předem zeptá.
 
-ÚPLNÉ ZÁPATÍ PLAKÁTŮ
-Třetí řádek zápatí na plakátech B1 a A2, číslování listů, se dosud nevytiskl. Teď už se tiskne.
+MOSTY, TUNELY, STANICE A PŘEHRADY
+Mezi typologiemi staveb přibyla Infrastructure (infrastruktura). Po ní zvolíte druh stavby.
 
-HODNOCENÍ A SDÍLENÍ
-V Nastavení přibyly dva řádky: jeden otevře hodnocení v App Storu, druhý pošle kolegovi odkaz na Archipic.
+ROVNÉ SVISLICE I NA ŠÍŘKU
+Korekce perspektivy teď funguje i s telefonem otočeným na šířku. Když aplikaci opustíte, vynuluje se.
+
+SDÍLENÍ V PLNÉ VELIKOSTI
+Sdílené fotografie si zachovají původní velikost. S barevným vzhledem mají nejvýše 4096 pixelů. Najednou jich můžete poslat libovolný počet, včetně videí, a sdílení lze kdykoli zrušit.
+
+FOTOGRAFIE NA VŠECH ZAŘÍZENÍCH
+Fotografie a videa uložená v knihovně Fotek se teď zobrazí i na vašich dalších zařízeních, jakmile je tam přenesou Fotky na iCloudu. Na každém zařízení novou verzi jednou otevřete. Nastavení ukáže, které snímky chybějí, a pomůže je znovu propojit.
+
+STAV ICLOUDU
+V Nastavení vidíte, kdy se archiv naposledy synchronizoval, a pokud se to nepodařilo, také proč.
+
+DALŠÍ OPRAVY
+- Vyhledávání nerozlišuje diakritiku, takže „plzen“ najde Plzeň.
+- Před smazáním fotografie v zobrazení Reference se aplikace zeptá.
+- Widget na ploše znovu otevírá fotoaparát.
+- Klepnutí u okraje fotografie už neotevře sousední snímek.
+- Poškozený soubor archivu už nebrání spuštění aplikace. Soubor se odloží stranou a nic se nesmaže. Pokud používáte iCloud, archiv se z něj znovu stáhne.
