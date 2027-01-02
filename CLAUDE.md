@@ -130,7 +130,8 @@ half-tagged draft is representable.
 Tap one picks the **type**; the following fields depend on it.
 
 - **Building** — the whole thing. Typology (residential, office, public,
-  commercial, civic, hospitality, heritage, industrial, landscape), room,
+  commercial, civic, hospitality, heritage, industrial, landscape,
+  infrastructure), room (for infrastructure: bridge, tunnel, station, dam),
   concepts.
 - **Element** — a part of it. Element category and element (structure,
   openings, envelope, finishes, details), materials, colours.
