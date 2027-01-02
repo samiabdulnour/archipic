@@ -1,0 +1,69 @@
+#if DEBUG
+import SwiftUI
+
+/// The scores so far, and the table to share.
+struct TrialResultsView: View {
+    private let model = TrialModel.shared
+
+    var body: some View {
+        Form {
+            firstPassSection
+            recogniserSection
+            Section {
+                ShareLink(item: TrialCSVFile(photos: model.photos), preview: SharePreview("Archipic Pro trial.csv")) {
+                    Text("Share as a table (CSV)")
+                }
+                .disabled(model.photos.isEmpty)
+            } footer: {
+                Text("Your labels and the scores, one row per photo. No pictures and no locations. Names you typed and the day each photo was taken are in it.")
+            }
+        }
+        .trialForm("Results")
+    }
+
+    private var firstPassSection: some View {
+        let score = FirstPassScore(model.photos)
+        return Section {
+            CountRow("Found", score.found)
+            CountRow("Missed", score.missed)
+            CountRow("Wrongly included", score.wronglyIncluded)
+            CountRow("Rightly left out", score.rightlyLeftOut)
+            if score.couldNotCheck > 0 { CountRow("Couldn't check", score.couldNotCheck) }
+            if score.unsure > 0 { CountRow("You weren't sure", score.unsure) }
+            if score.notReviewed > 0 { CountRow("Not checked by you yet", score.notReviewed) }
+        } header: { TrialHeader("First pass on the phone") } footer: {
+            if score.found + score.missed > 0 {
+                Text("It found \(score.found) of \(score.found + score.missed) architecture photos. Only photos you have checked count.")
+            } else {
+                Text("Only photos you have checked count. Use \"The rest is right\" in step 1 once the groups are correct.")
+            }
+        }
+    }
+
+    @ViewBuilder private var recogniserSection: some View {
+        let score = RecogniserScore(model.photos)
+        if score.photos == 0 {
+            Section {
+                Text("No recogniser connected yet")
+            } header: { TrialHeader("Recogniser") } footer: {
+                Text("Sample answers are made up, so they are never scored.")
+            }
+        } else {
+            ForEach(TrialField.allCases.filter { score.fields[$0] != nil }) { field in
+                if let result = score.fields[field] {
+                    Section {
+                        CountRow("Right", result.right)
+                        CountRow("Partly right", result.partly)
+                        CountRow("Wrong", result.wrong)
+                        CountRow("Wrong, but said it was sure", result.sureButWrong)
+                        CountRow("No answer", result.noAnswer)
+                    } header: { TrialHeader(LocalizedStringKey(field.title)) }
+                }
+            }
+            if score.changedAfterGuess > 0 {
+                Section { CountRow("Left out: changed after seeing the guess", score.changedAfterGuess) }
+            }
+        }
+    }
+}
+#endif

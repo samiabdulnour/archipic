@@ -65,6 +65,7 @@ struct SettingsView: View {
                 #if DEBUG
                 Section {
                     Toggle("Ignore local Photos IDs", isOn: $debugIgnoreLocalIDs)
+                    NavigationLink { TrialHomeView() } label: { Text("Archipic Pro trial") }
                 } header: { header("Debug") } footer: {
                     Text("Debug builds only. Pretends this device's own Photos links don't work, so pictures load through their cloud identifier, as on another device. Quit and reopen Archipic after switching.")
                 }
