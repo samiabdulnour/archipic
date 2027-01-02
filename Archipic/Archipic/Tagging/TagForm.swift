@@ -16,6 +16,7 @@ struct TagForm: View {
 
     @Query private var allPhotos: [Photo]
     @State private var showLabelCamera = false
+    @Environment(\.liveCamera) private var liveCamera
     @State private var labelPickerItem: PhotosPickerItem?
     @State private var showFullscreenLabel = false
     @State private var placeSuggestions: [String] = []
@@ -71,6 +72,15 @@ struct TagForm: View {
                 .ignoresSafeArea()
         }
         .onAppear { if placeSuggestions.isEmpty { placeSuggestions = recentPlaces() } }
+    }
+
+    /// Archipic's own camera may still be warm behind this form; switch it off
+    /// first, because the label camera can't run at the same time.
+    private func openLabelCamera() {
+        Task { @MainActor in
+            await liveCamera?.release()
+            showLabelCamera = true
+        }
     }
 
     /// Distinct cities the owner has typed before — offered as one-tap chips so a
@@ -319,7 +329,7 @@ struct TagForm: View {
                         Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 16))
                     }
                 } else {
-                    Button { showLabelCamera = true } label: {
+                    Button { openLabelCamera() } label: {
                         Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 16))
                     }
                 }
@@ -341,7 +351,7 @@ struct TagForm: View {
                     .foregroundStyle(Palette.ink)
             }
         } else {
-            Button { showLabelCamera = true } label: {
+            Button { openLabelCamera() } label: {
                 Label("Capture label", systemImage: "text.viewfinder")
                     .font(.subheadline.weight(.medium))
                     .frame(maxWidth: .infinity)

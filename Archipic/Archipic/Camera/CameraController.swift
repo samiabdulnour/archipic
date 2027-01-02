@@ -214,6 +214,15 @@ final class CameraController: NSObject {
         if let subjectAreaObserver { NotificationCenter.default.removeObserver(subjectAreaObserver) }
     }
 
+    /// Stops a paused camera for good after a while. Session queue only.
+    @ObservationIgnored private var idleStop: DispatchWorkItem?
+    /// True after a tap or an exposure drag, until focus and exposure are back on
+    /// automatic. Session queue only.
+    @ObservationIgnored private var focusPinned = false
+    /// While paused, frames are dropped instead of being graded for a viewfinder
+    /// nobody can see. Written on the session queue, read on the video queue.
+    @ObservationIgnored private var holdPreview = false
+
     private func onMain(_ work: @escaping () -> Void) {
         if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
     }
@@ -357,21 +366,67 @@ final class CameraController: NSObject {
     func start() {
         guard configured else { return }
         sessionQueue.async { [weak self] in
-            guard let self, !self.session.isRunning else { return }
+            guard let self else { return }
+            self.idleStop?.cancel()
+            self.idleStop = nil
+            self.holdPreview = false
+            let wasRunning = self.session.isRunning
             // Coming back to the camera (e.g. after the tag sheet): don't keep
-            // focus and exposure pinned to a subject from before.
-            if let device = self.videoDevice { self.returnToAutoFocusAndExposure(device) }
-            self.session.startRunning()
+            // focus and exposure pinned to a subject from before. If the camera
+            // never stopped and is already on automatic, leave it alone: setting
+            // the modes again would make it refocus for nothing.
+            if let device = self.videoDevice, !wasRunning || self.focusPinned {
+                self.returnToAutoFocusAndExposure(device)
+            }
+            if !wasRunning { self.session.startRunning() }
             self.onMain { self.isRunning = true }
         }
     }
 
-    func stop() {
+    /// Step back while a sheet covers the viewfinder, without switching the camera
+    /// off straight away. A camera that starts from cold has to find focus and
+    /// exposure all over again, and that happened after every single shot. Kept
+    /// running, it is already sharp and correctly exposed when the sheet closes.
+    /// After 20 seconds it does switch off, to save battery.
+    func pause() {
         sessionQueue.async { [weak self] in
             guard let self, self.session.isRunning else { return }
-            self.session.stopRunning()
+            self.holdPreview = true
+            self.idleStop?.cancel()
+            let item = DispatchWorkItem { [weak self] in self?.stopSession() }
+            self.idleStop = item
+            self.sessionQueue.asyncAfter(deadline: .now() + 20, execute: item)
+            // Off for the UI: the hardware buttons must not shoot behind the sheet.
             self.onMain { self.isRunning = false }
         }
+    }
+
+    /// Switch the camera off and wait until it is. Only one camera can run at a
+    /// time, so this comes before opening the system camera (the label snapshot).
+    func release() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            stopSession(then: { done.resume() })
+        }
+    }
+
+    private func stopSession(then done: @escaping () -> Void) {
+        sessionQueue.async { [weak self] in
+            self?.stopSession()
+            done()
+        }
+    }
+
+    /// Call on the session queue.
+    private func stopSession() {
+        idleStop?.cancel()
+        idleStop = nil
+        guard session.isRunning else { return }
+        session.stopRunning()
+        onMain { self.isRunning = false }
+    }
+
+    func stop() {
+        sessionQueue.async { [weak self] in self?.stopSession() }
     }
 
     // MARK: Flip front/back
@@ -526,6 +581,7 @@ final class CameraController: NSObject {
                 }
                 device.setExposureTargetBias(0, completionHandler: nil)
                 device.isSubjectAreaChangeMonitoringEnabled = true
+                self.focusPinned = true
                 device.unlockForConfiguration()
             } catch { }
         }
@@ -545,6 +601,7 @@ final class CameraController: NSObject {
                 let v = max(device.minExposureTargetBias, min(device.maxExposureTargetBias, ev))
                 device.setExposureTargetBias(v, completionHandler: nil)
                 device.isSubjectAreaChangeMonitoringEnabled = false
+                self.focusPinned = true
                 device.unlockForConfiguration()
             } catch { }
         }
@@ -565,6 +622,7 @@ final class CameraController: NSObject {
             device.isSubjectAreaChangeMonitoringEnabled = false
             device.unlockForConfiguration()
         } catch { return }
+        focusPinned = false
         onMain { self.focusResets += 1 }
     }
 
@@ -940,6 +998,7 @@ extension CameraController: AVCaptureFileOutputRecordingDelegate {
 extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
+        guard !holdPreview else { return }   // paused behind a sheet
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let bw = CVPixelBufferGetWidth(pb), bh = CVPixelBufferGetHeight(pb)
 

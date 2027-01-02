@@ -1,6 +1,13 @@
 import SwiftUI
 import UIKit
 
+extension EnvironmentValues {
+    /// Archipic's own camera, when a view is shown on top of it (`CameraView`
+    /// provides it; nil elsewhere). It has to be released before the system camera
+    /// below can start.
+    @Entry var liveCamera: CameraController? = nil
+}
+
 /// A minimal one-shot camera capture (UIImagePickerController) used for quick
 /// secondary snaps like an exhibition label — distinct from the full custom
 /// camera flow. Returns the captured image as JPEG `Data`.
